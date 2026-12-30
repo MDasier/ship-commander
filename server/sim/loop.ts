@@ -48,7 +48,8 @@ function resolveVictory(room: Room): void {
   }
 }
 
-function update(): void {
+// `broadcast` = false en los pasos de recuperación: solo se difunde el último estado.
+function update(broadcast: boolean = true): void {
   Object.values(rooms).forEach(room => {
     if (room.status !== "playing") return;
 
@@ -68,12 +69,33 @@ function update(): void {
     resolveVictory(room);
 
     // ── Broadcast
-    broadcastRoom(room, buildState(room));
+    if (broadcast) broadcastRoom(room, buildState(room));
   });
 }
 
+// Timestep fijo con acumulador: setInterval(1000/60) no es fiable (en Windows cae a
+// ~35 Hz y el juego va a cámara lenta). Se despierta más a menudo de lo necesario y
+// avanza los ticks que tocan según el reloj real. Cada tick sigue siendo 1/FPS, así
+// que la física y los cooldowns en ticks no cambian.
+const TICK_MS = 1000 / FPS;
+const WAKE_MS = 4;
+const MAX_CATCH_UP = 5;   // tras un parón largo se descarta el retraso en vez de acelerar
+
 function startLoop(): NodeJS.Timeout {
-  return setInterval(update, 1000 / FPS);
+  let last = performance.now();
+  let pending = 0;
+
+  return setInterval(() => {
+    const now = performance.now();
+    pending += now - last;
+    last = now;
+
+    let steps = Math.floor(pending / TICK_MS);
+    pending -= steps * TICK_MS;
+    steps = Math.min(steps, MAX_CATCH_UP);
+
+    for (let i = 1; i <= steps; i++) update(i === steps);
+  }, WAKE_MS);
 }
 
 module.exports = { update, startLoop };
