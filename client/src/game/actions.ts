@@ -36,6 +36,7 @@ export function fireWeapon() {
 
   ws.send(JSON.stringify({ type: "shoot" }));
   playShootSound();
+  S.lastShotAt = performance.now();
 
   S.weaponHeat = Math.min(100, S.weaponHeat + HEAT_PER_SHOT);
 

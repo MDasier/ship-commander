@@ -23,6 +23,7 @@ interface PlayerInput {
   reverse?: boolean;
   strafeLeft?: boolean;
   strafeRight?: boolean;
+  relStrafe?: boolean;      // strafe relativo a la nave (vista de cabina) en vez de a la pantalla
   inertiaDamp?: boolean;
 }
 

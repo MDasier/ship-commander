@@ -29,8 +29,10 @@ El progreso vive en memoria y se pierde al reiniciar el servidor.
 - [x] 1.7 Piratas que patrullan la zona sin ley y atacan a quien lleva carga
 - [x] 1.8 Muerte: pérdida de carga, coste de reparación y reaparición en la estación
 - [x] 1.9 Primera mejora comprable, para cerrar el ciclo
-- [ ] 1.10 Vista de cabina en primera persona, para minar y para usar una torreta
+- [x] 1.10 Vista de cabina en primera persona, para minar y para usar una torreta
 - [ ] 1.11 Ajustes de ritmo y economía tras las primeras pruebas
+- [x] 1.12 Ficha de cada roca con mineral, precio y valor, y tabla de precios
+- [ ] 1.13 Tripulación: subir a la nave de un compañero y ocupar una torreta
 
 **Terminada cuando:** en 20 minutos se puede salir, minar, saltar, sobrevivir a un
 ataque, vender y comprar una mejora.

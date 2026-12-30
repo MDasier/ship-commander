@@ -33,7 +33,10 @@ const ACTION_LEGEND: { action: string; label: string }[] = [
   { action: "scan", label: "hud.legScan" },
   { action: "inertiaDamp", label: "hud.legInertia" },
 ];
-const ONLINE_LEGEND = [{ action: "interact", label: "online.legInteract" }];
+const ONLINE_LEGEND = [
+  { action: "interact", label: "online.legInteract" },
+  { action: "cockpit", label: "online.legCockpit" },
+];
 const FIXED_LEGEND: { cap: string; label: string }[] = [
   { cap: "Tab", label: "controls.fxScore" },
   { cap: "F1", label: "controls.fxMobi" },
@@ -77,11 +80,20 @@ function ControlLegend() {
 
 export default function Hud() {
   const { t } = useI18n();
+  // En la vista de cabina la telemetría va en la consola. Se oculta sin desmontar:
+  // el motor sigue escribiendo en estos elementos por id.
+  const [cockpit, setCockpit] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => setCockpit((e as CustomEvent<boolean>).detail);
+    window.addEventListener("cockpit", on);
+    return () => window.removeEventListener("cockpit", on);
+  }, []);
+  const hidden = cockpit ? "invisible" : "";
   return (
     <div className="pointer-events-none fixed inset-0 z-[100] font-body">
       {/* Telemetría (arriba-izquierda) — variante "Esquinas" del handoff:
           columna de líneas "LABEL: valor" sin panel, fuente mono. */}
-      <div className="gs-hud-mono absolute left-6 top-6 flex flex-col gap-[7px]">
+      <div className={`gs-hud-mono absolute left-6 top-6 flex flex-col gap-[7px] ${hidden}`}>
         {ROWS.map((r) => (
           <div key={r.id} className="text-[14px]">
             <span className="text-gs-grey-3">{t(r.label)}: </span>
@@ -115,7 +127,9 @@ export default function Hud() {
       </div>
 
       {/* Leyenda de controles críticos (abajo-izquierda) */}
-      <ControlLegend />
+      <div className={hidden}>
+        <ControlLegend />
+      </div>
     </div>
   );
 }

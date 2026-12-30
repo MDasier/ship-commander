@@ -38,6 +38,7 @@ import {
 } from "./game/render/draw";
 import { cycleTargetByRadar } from "./game/render/sensors";
 import { triggerPingEffect } from "./game/render/world";
+import { toggleCockpit } from "./game/render/cockpit";
 import {
   fireWeapon, stopAutoFire, isCapitalPilot,
   startBeamCharge, releaseBeamCharge, cycleSpectator,
@@ -730,6 +731,7 @@ installInput({
   cancelSd,
   startSdCharge,
   startSuicideCharge,
+  toggleCockpit,
 });
 
 // Inyecta en el render loop las funciones del motor que necesita (bindings,

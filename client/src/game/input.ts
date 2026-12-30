@@ -48,6 +48,7 @@ interface InputDeps {
   cancelSd: () => void;
   startSdCharge: () => void;
   startSuicideCharge: () => void;
+  toggleCockpit: () => void;
 }
 
 // Registra todos los listeners de input. Se llama una vez desde game.ts tras
@@ -58,6 +59,7 @@ export function installInput(deps: InputDeps) {
     fireWeapon, stopAutoFire, startBeamCharge, releaseBeamCharge,
     cycleTargetByRadar, cycleSpectator, triggerPingEffect,
     openChat, openMobiglass, closeMobiglass, cancelSd, startSdCharge, startSuicideCharge,
+    toggleCockpit,
   } = deps;
 
   // Si la ventana pierde el foco o se oculta la pestaña, soltamos todo.
@@ -187,6 +189,8 @@ export function installInput(deps: InputDeps) {
       }
     }
 
+    if (bindings.cockpit && key === bindings.cockpit && !e.repeat) toggleCockpit();
+
     // Modo Online: atracar / saltar; dentro del hangar, despegar
     if (S.online && bindings.interact && key === bindings.interact && !e.repeat) {
       ws.send(JSON.stringify({ type: "online", action: S.docked ? "undock" : "interact" }));
@@ -254,7 +258,9 @@ export function installInput(deps: InputDeps) {
     if (abilityReady && !S.abilityWasReady) playAbilityReadySound();
     S.abilityWasReady = abilityReady;
     const bindings = getBindings();
-    const targetAngle = Math.atan2(S.mouseY - canvas.height / 2, S.mouseX - canvas.width / 2);
+    const targetAngle = S.cockpitOn
+      ? S.heading
+      : Math.atan2(S.mouseY - canvas.height / 2, S.mouseX - canvas.width / 2);
     ws.send(JSON.stringify({
       type: "input",
       thrust: !!(bindings.thrust && keys[bindings.thrust]),
@@ -262,6 +268,7 @@ export function installInput(deps: InputDeps) {
       strafeLeft: !!(bindings.strafeLeft && keys[bindings.strafeLeft]),
       strafeRight: !!(bindings.strafeRight && keys[bindings.strafeRight]),
       inertiaDamp: S.inertiaDampActive,
+      relStrafe: S.cockpitOn,      // en cabina A/D van a los lados de la nave, no de la pantalla
       targetAngle
     }));
   }, 33);

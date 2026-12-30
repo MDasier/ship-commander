@@ -122,13 +122,18 @@ function stepPlayers(room: Room): void {
       p.fuel = Math.max(0, p.fuel - CFG.THRUST_FUEL * 0.5);
     }*/
     // Strafe lateral (A/D) → siempre en horizontal/pantalla
+    // (en la vista de cabina, a los lados de la nave)
+    const sx = i.relStrafe ? -Math.sin(p.angle) : 1;
+    const sy = i.relStrafe ?  Math.cos(p.angle) : 0;
     if (i.strafeLeft && p.fuel > 0) {
-      p.vx -= strafeVal;
+      p.vx -= sx * strafeVal;
+      p.vy -= sy * strafeVal;
       p.fuel = Math.max(0, p.fuel - CFG.THRUST_FUEL * 0.5);
     }
 
     if (i.strafeRight && p.fuel > 0) {
-      p.vx += strafeVal;
+      p.vx += sx * strafeVal;
+      p.vy += sy * strafeVal;
       p.fuel = Math.max(0, p.fuel - CFG.THRUST_FUEL * 0.5);
     }
 

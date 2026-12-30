@@ -16,6 +16,7 @@ const DEFAULT_BINDINGS = {
   inertiaDamp: "z",
   brake: " ",
   interact: "e",
+  cockpit: "v",
 };
 
 const BINDING_LABELS = {
@@ -31,6 +32,7 @@ const BINDING_LABELS = {
   inertiaDamp: "Toggle inercia",
   brake: "Brake",
   interact: "Atracar / saltar (Online)",
+  cockpit: "Vista de cabina (minera / torreta)",
 };
 
 // Teclas que no se pueden asignar (fijas)

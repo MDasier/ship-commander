@@ -61,6 +61,11 @@ export const S = {
   online: null as any,           // { zone, catalog } del último mensaje "zone"
   docked: false,
   miningHeld: false,
+  // Vista de cabina (render/cockpit.ts)
+  cockpit: false,                // el jugador la quiere activada
+  cockpitOn: false,              // y ahora mismo se puede mostrar
+  heading: 0,                    // rumbo al que se mira en cabina
+  lastShotAt: 0,
   zoneAt: 0,                     // performance.now() al entrar en la zona (rótulo/destello)
 
   // ── Objetivo / radar / sensores ──

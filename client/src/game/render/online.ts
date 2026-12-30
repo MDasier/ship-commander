@@ -5,6 +5,7 @@ import { S } from "../state";
 import { canvas, ctx, getMe, worldToScreen } from "./canvas";
 import { bindingText } from "../controls";
 import { i18nt } from "../../i18n.js";
+import { cockpitPoint, drawCockpitWaypoint } from "./cockpit";
 import { spawnOreSpark } from "../../particles.js";
 import { setMiningSound } from "../../sounds.js";
 
@@ -25,15 +26,21 @@ export function drawZoneStructures(camX, camY) {
 
 function drawStation(pos) {
   if (offscreen(pos, 340)) return;
-  const now = performance.now();
   ctx.save();
   ctx.translate(pos.x, pos.y);
-
   // Alcance de atraque
   ctx.strokeStyle = "rgba(255,198,25,0.16)";
   ctx.setLineDash([6, 14]);
   ctx.beginPath(); ctx.arc(0, 0, S.online.catalog.dockRange, 0, TAU); ctx.stroke();
   ctx.setLineDash([]);
+  paintStation();
+  ctx.restore();
+}
+
+// paintStation / paintGate pintan en el origen: las usan la vista cenital y la de cabina.
+export function paintStation() {
+  const now = performance.now();
+  ctx.save();
 
   // Anillo habitable giratorio
   ctx.save();
@@ -80,11 +87,17 @@ function drawStation(pos) {
 
 function drawGate(pos) {
   if (offscreen(pos, 200)) return;
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+  paintGate();
+  ctx.restore();
+}
+
+export function paintGate() {
   const now = performance.now();
   const me = getMe();
   const charge = me?.jumpTicks ? 1 - me.jumpTicks / S.online.catalog.jumpTicks : 0;
   ctx.save();
-  ctx.translate(pos.x, pos.y);
 
   const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 118);
   g.addColorStop(0, `rgba(190,225,255,${0.35 + charge * 0.6})`);
@@ -148,11 +161,38 @@ export function drawOreVeins(ast) {
 const chunks = [];
 let lastCargo = 0;
 
-const cargoUsed = me => Object.values(me?.online?.cargo ?? {}).reduce((s, n) => s + n, 0);
+export const cargoUsed = me => Object.values(me?.online?.cargo ?? {}).reduce((s, n) => s + n, 0);
 
 function targetOre(x, y) {
   const a = S.asteroids.find(o => o.z === 0 && Math.hypot(o.x - x, o.y - y) < o.r + 6);
   return a && a.oreLeft > 0 ? ORE_COLORS[a.ore] : null;
+}
+
+// Recorre los fragmentos en vuelo (t = 0..1) y descarta los que ya han llegado.
+export function eachChunk(now, fn) {
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const t = (now - chunks[i].t0) / 450;
+    if (t >= 1) chunks.splice(i, 1);
+    else fn(chunks[i], t);
+  }
+}
+
+// Efectos comunes a las dos vistas: esquirlas, fragmentos extraídos y sonido.
+export function updateMining() {
+  if (!S.online) return;
+  const now = performance.now();
+  const me = getMe();
+  for (const p of Object.values(S.players)) {
+    if (p.dead || !p.mineBeam?.hit || Math.random() > 0.7) continue;
+    spawnOreSpark(p.mineBeam.x, p.mineBeam.y, p.angle + Math.PI, targetOre(p.mineBeam.x, p.mineBeam.y) || "#8a8f99");
+  }
+  // Cada unidad extraída es un fragmento que viaja del impacto a la nave
+  const used = cargoUsed(me);
+  if (me?.mineBeam?.hit && used > lastCargo) {
+    chunks.push({ x: me.mineBeam.x, y: me.mineBeam.y, t0: now, color: targetOre(me.mineBeam.x, me.mineBeam.y) || "#ffc619" });
+  }
+  lastCargo = used;
+  setMiningSound(me?.mineBeam && !me.dead ? (me.mineBeam.hit ? 0.3 + (me.mineHeat ?? 0) * 0.7 : 0.15) : 0);
 }
 
 export function drawMining(camX, camY) {
@@ -184,22 +224,11 @@ export function drawMining(camX, camY) {
       g.addColorStop(1, `rgba(${hot},0)`);
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(to.x, to.y, R, 0, TAU); ctx.fill();
-      if (Math.random() < 0.7) {
-        spawnOreSpark(p.mineBeam.x, p.mineBeam.y, p.angle + Math.PI, targetOre(p.mineBeam.x, p.mineBeam.y) || "#8a8f99");
-      }
     }
     ctx.restore();
   }
 
-  // Cada unidad extraída es un fragmento que viaja del impacto a la nave
-  const used = cargoUsed(me);
-  if (me?.mineBeam?.hit && used > lastCargo) {
-    chunks.push({ x: me.mineBeam.x, y: me.mineBeam.y, t0: now, color: targetOre(me.mineBeam.x, me.mineBeam.y) || "#ffc619" });
-  }
-  lastCargo = used;
-  for (let i = chunks.length - 1; i >= 0; i--) {
-    const c = chunks[i], f = (now - c.t0) / 450;
-    if (f >= 1 || !me) { chunks.splice(i, 1); continue; }
+  if (me) eachChunk(now, (c, f) => {
     const e = f * f;
     const pos = worldToScreen(c.x + (me.x - c.x) * e, c.y + (me.y - c.y) * e, camX, camY);
     ctx.save();
@@ -207,9 +236,7 @@ export function drawMining(camX, camY) {
     ctx.fillStyle = c.color; ctx.shadowColor = c.color; ctx.shadowBlur = 12;
     ctx.fillRect(-4, -4, 8, 8);
     ctx.restore();
-  }
-
-  setMiningSound(me?.mineBeam && !me.dead ? (me.mineBeam.hit ? 0.3 + (me.mineHeat ?? 0) * 0.7 : 0.15) : 0);
+  });
 }
 
 // ── HUD ──────────────────────────────────────────────────────
@@ -221,6 +248,7 @@ function text(str, x, y, color, font = `14px ${FONT}`, align = "center") {
 
 // Flecha en el borde de la pantalla hacia un punto lejano, con su distancia.
 function drawWaypoint(target, label, color, me, camX, camY) {
+  if (S.cockpitOn) { drawCockpitWaypoint(target, label, color); return; }
   const pos = worldToScreen(target.x, target.y, camX, camY);
   // Margen lateral amplio: a los lados están la telemetría y la leyenda de controles
   const mx = Math.min(230, canvas.width * 0.18), m = 90;
@@ -243,7 +271,7 @@ function drawHeatGauge(me) {
   const heat = Math.min(1, me.mineHeat ?? 0);
   if (heat <= 0.01 && !me.mineBeam && !me.mineLock) return;
   const [lo, hi] = S.online.catalog.sweet;
-  const h = 130, w = 12, x = canvas.width / 2 + 74, top = canvas.height / 2 - h / 2;
+  const h = 130, w = 12, x = canvas.width / 2 + (S.cockpitOn ? 190 : 74), top = canvas.height / 2 - h / 2;
   const inSweet = heat >= lo && heat <= hi;
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x - 3, top - 3, w + 6, h + 6);
@@ -255,6 +283,47 @@ function drawHeatGauge(me) {
   ctx.restore();
   const label = me.mineLock ? "online.locked" : heat > hi ? "online.danger" : inSweet ? "online.sweet" : null;
   if (label) text(i18nt(label), x + 24, top + h * (1 - heat) + 5, me.mineLock || heat > hi ? "#ff6a64" : "#29cc7a", `bold 14px ${FONT}`, "left");
+}
+
+// Asteroide con mineral que interesa ahora: el que se tiene delante o, si no, el más cercano.
+function focusedOre(me) {
+  let best = null, bestScore = Infinity;
+  for (const a of S.asteroids) {
+    if (!(a.oreLeft > 0)) continue;
+    const dx = a.x - me.x, dy = a.y - me.y, gap = Math.hypot(dx, dy) - a.r;
+    if (gap > 900) continue;
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - me.angle), Math.cos(Math.atan2(dy, dx) - me.angle)));
+    const score = gap + off * 700;
+    if (score < bestScore) { bestScore = score; best = a; }
+  }
+  return best;
+}
+
+// Ficha de la roca: mineral, precio por unidad y lo que vale lo que le queda.
+function drawOreInfo(me, camX, camY) {
+  const a = focusedOre(me);
+  if (!a) return;
+  const price = S.online.catalog.ores[a.ore]?.price ?? 0;
+  const pos = S.cockpitOn ? cockpitPoint(a.x, a.y) : worldToScreen(a.x, a.y, camX, camY);
+  if (!pos) return;
+  const x = Math.max(120, Math.min(canvas.width - 120, pos.x));
+  const y = S.cockpitOn ? canvas.height * 0.2 : pos.y + a.r + 26;
+  ctx.fillStyle = "rgba(10,8,18,0.78)"; ctx.fillRect(x - 104, y - 18, 208, 44);
+  text(`${i18nt(`ore.${a.ore}`)} · ${price} cr`, x, y, ORE_COLORS[a.ore] || "#fff", `bold 15px ${FONT}`);
+  text(i18nt("online.rockValue", { n: a.oreLeft, value: (a.oreLeft * price).toLocaleString() }), x, y + 18, "#d9d9d9", `13px ${FONT}`);
+}
+
+// Tabla de precios, del más valioso al menos.
+function drawOrePrices() {
+  const x = 24;
+  let y = 276;
+  text(i18nt("online.orePrices"), x, y, "#74767d", `13px ${FONT}`, "left");
+  for (const [ore, { price }] of Object.entries(S.online.catalog.ores).sort((a, b) => b[1].price - a[1].price)) {
+    y += 22;
+    ctx.fillStyle = ORE_COLORS[ore] || "#fff"; ctx.fillRect(x, y - 9, 9, 9);
+    text(i18nt(`ore.${ore}`), x + 18, y, "#d9d9d9", `14px ${FONT}`, "left");
+    text(`${price} cr`, x + 150, y, "#ffc619", `14px ${FONT}`, "right");
+  }
 }
 
 function drawCargo(me) {
@@ -311,8 +380,12 @@ export function drawOnlineHud(camX, camY) {
       text(prompt, cx, y, "#ffc619", `bold 18px ${FONT}`);
     }
 
+    if (me.cargoMax) drawOreInfo(me, camX, camY);
     drawHeatGauge(me);
-    drawCargo(me);
+    if (!S.cockpitOn) {                   // en cabina la bodega va en la consola
+      drawCargo(me);
+      if (me.cargoMax) drawOrePrices();
+    }
   }
   ctx.restore();
 }

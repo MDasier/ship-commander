@@ -324,7 +324,7 @@ function drawpingEffect(camX, camY) {
 // LCG pseudo-random con semilla para formas consistentes entre clientes
 const asteroidCache = new Map(); // key → { pts, colorIdx }
 
-function getAsteroidProps(ast) {
+export function getAsteroidProps(ast) {
   const key = `${Math.round(ast.x)}_${Math.round(ast.y)}`;
   if (asteroidCache.has(key)) return asteroidCache.get(key);
 

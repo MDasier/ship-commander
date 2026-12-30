@@ -46,6 +46,9 @@ function spawnBeamImpact(wx, wy, team) {
   }
 }
 
+// Acceso a las partículas vivas para la vista de cabina, que las proyecta a su manera.
+function forEachParticle(fn) { particles.forEach(fn); }
+
 // Esquirlas que saltan del punto que está cortando el láser de minado.
 function spawnOreSpark(wx, wy, awayAngle, color) {
   const angle = awayAngle + (Math.random() - 0.5) * 2;
@@ -136,6 +139,6 @@ function drawParticles(ctx, camX, camY) {
 
 // ── Superficie pública del módulo (consumida por game.js como ES module) ──
 export {
-  spawnExplosion, spawnBeamImpact, spawnThrustParticle, spawnOreSpark, spawnSmokeParticle,
+  spawnExplosion, spawnBeamImpact, spawnThrustParticle, spawnOreSpark, forEachParticle, spawnSmokeParticle,
   updateParticles, drawStars, drawParticles,
 };

@@ -17,7 +17,8 @@ import { drawWorldBounds, drawGrid, drawpingEffect, drawAsteroids, clearAsteroid
 import { drawShip, drawVelocityVector, drawBullets, drawBeams, drawEmpPulses, drawMines, drawMissiles, drawFlares } from "./entities";
 import { drawWaveHud, drawMineTimers, updateUI, drawRadar, drawWarningOverlay, updateTimer, updateHUD } from "./hud";
 import { isSheltered, losBlocked } from "./sensors";
-import { drawZoneStructures, drawMining, drawOnlineHud } from "./online";
+import { drawZoneStructures, drawMining, drawOnlineHud, updateMining } from "./online";
+import { drawCockpitHint, drawCockpitView, updateCockpit } from "./cockpit";
 
 // Re-export para que game.ts mantenga sus imports actuales.
 export { clearAsteroidCache, updateUI, updateTimer };
@@ -107,6 +108,35 @@ function applyInterpolatedState() {
   if (S.stateBuffer.length > MAX_BUFFER) S.stateBuffer.splice(0, S.stateBuffer.length - MAX_BUFFER);
 }
 
+// Mundo visto desde arriba (la vista normal; la de cabina está en cockpit.ts).
+function drawTopDown(camX, camY) {
+  ctx.fillStyle = "#050505";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawStars(ctx, camX, camY);
+  drawWorldBounds(camX, camY);
+  drawGrid(camX, camY);
+  drawAsteroids(camX, camY, false); // z=0 y z=-1 (debajo de las naves)
+
+  drawZoneStructures(camX, camY);   // estación y puertas (modo Online)
+  drawMines(camX, camY);            // minas bajo las naves (solo equipo propio)
+
+  Object.values(S.players).forEach(p => drawVelocityVector(p, camX, camY));
+  Object.values(S.players).forEach(p => drawShip(p, camX, camY));
+
+  drawMining(camX, camY);
+  drawParticles(ctx, camX, camY);
+  drawBullets(camX, camY);
+  drawBeams(camX, camY);
+  drawEmpPulses(camX, camY);        // ondas EMP / explosiones de mina
+  drawMissiles(camX, camY);
+  drawFlares(camX, camY);
+
+  drawAsteroids(camX, camY, true);  // z=1 (por encima de las naves)
+
+  drawpingEffect(camX, camY);
+}
+
 function loop() {
 
   applyInterpolatedState();   // compute positions interpolated to now - INTERP_DELAY
@@ -177,40 +207,16 @@ function loop() {
     spawnSmokeParticle(smokeX, smokeY, intensity);
   });
 
-  // Background
-  ctx.fillStyle = "#050505";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  drawStars(ctx, camX, camY);
-
+  updateMining();
+  if (updateCockpit()) drawCockpitView();
+  else drawTopDown(camX, camY);
   if (me) drawWarningOverlay(me);
-
-  drawWorldBounds(camX, camY);
-  drawGrid(camX, camY);
-  drawAsteroids(camX, camY, false); // z=0 y z=-1 (debajo de las naves)
-
-  drawZoneStructures(camX, camY);   // estación y puertas (modo Online)
-  drawMines(camX, camY);            // minas bajo las naves (solo equipo propio)
-
-  Object.values(S.players).forEach(p => drawVelocityVector(p, camX, camY));
-  Object.values(S.players).forEach(p => drawShip(p, camX, camY));
-
-  drawMining(camX, camY);
-  drawParticles(ctx, camX, camY);
-  drawBullets(camX, camY);
-  drawBeams(camX, camY);
-  drawEmpPulses(camX, camY);        // ondas EMP / explosiones de mina
-  drawMissiles(camX, camY);
-  drawFlares(camX, camY);
-
-  drawAsteroids(camX, camY, true);  // z=1 (por encima de las naves)
-
-  drawpingEffect(camX, camY);
 
   drawRadar();
   drawMineTimers();
   drawWaveHud();
   drawOnlineHud(camX, camY);
+  drawCockpitHint();
 
   if (me) {
     updateHUD(me);
