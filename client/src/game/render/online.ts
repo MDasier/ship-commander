@@ -93,9 +93,15 @@ function drawGate(pos) {
   ctx.restore();
 }
 
+// Nave en la que va el jugador: la suya o, de tripulante, la del piloto.
+const myShip = () => {
+  const me = getMe();
+  return (me?.pilotingFor && S.players[me.pilotingFor]) || me;
+};
+
 export function paintGate() {
   const now = performance.now();
-  const me = getMe();
+  const me = myShip();
   const charge = me?.jumpTicks ? 1 - me.jumpTicks / S.online.catalog.jumpTicks : 0;
   ctx.save();
 
@@ -346,7 +352,7 @@ export function drawOnlineHud(camX, camY) {
   const cx = canvas.width / 2;
   ctx.save();
 
-  drawJumpEffects(me);
+  drawJumpEffects(myShip());
   if (!me) { ctx.restore(); return; }
 
   text(i18nt(`zone.${zone.id}`).toUpperCase(), cx, 36, "#d9d9d9", `bold 18px ${FONT}`);
@@ -368,7 +374,8 @@ export function drawOnlineHud(camX, camY) {
     const dist = o => Math.hypot(o.x - me.x, o.y - me.y);
     const gate = zone.gates.find(g => dist(g) < catalog.gateRange);
     let prompt = null;
-    if (me.jumpTicks) prompt = i18nt("online.jumping");
+    if (myShip().jumpTicks) prompt = i18nt("online.jumping");
+    else if (me.pilotingFor) prompt = null;      // atracar y saltar lo decide el piloto
     else if (zone.station && dist(zone.station) < catalog.dockRange) prompt = `[${key}] ${i18nt("online.dock")}`;
     else if (gate) prompt = `[${key}] ${i18nt("online.jumpTo", { zone: i18nt(`zone.${gate.to}`) })}`;
     if (prompt) {
@@ -378,6 +385,12 @@ export function drawOnlineHud(camX, camY) {
       ctx.fillStyle = "rgba(10,8,18,0.88)"; ctx.fillRect(cx - w / 2, y - 25, w, 38);
       ctx.strokeStyle = "rgba(255,198,25,0.5)"; ctx.lineWidth = 1; ctx.strokeRect(cx - w / 2, y - 25, w, 38);
       text(prompt, cx, y, "#ffc619", `bold 18px ${FONT}`);
+    }
+
+    if (me.pilotingFor) {
+      if (!S.cockpitOn) text(i18nt("online.ridingHint", { name: myShip().name || "" }), cx, canvas.height - 48, "#d9d9d9");
+      ctx.restore();
+      return;
     }
 
     if (me.cargoMax) drawOreInfo(me, camX, camY);

@@ -16,9 +16,16 @@ type Profile = {
   lost: Record<string, Levels>;
   cargo: Record<string, number>;
 };
+type StationInfo = {
+  seats: number;
+  crew: { id: string; name: string }[];
+  pilot: { name: string; shipType: string } | null;
+  boardable: { id: string; name: string; shipType: string; free: number }[];
+};
 type OnlineShip = ShipMeta & { cargo?: number };
 type Pilot = {
   shipType: string; hp: number; maxHp: number; maxShield?: number; cargoMax?: number; online?: Profile;
+  station?: StationInfo;
 };
 type Catalog = {
   ores: Record<string, { price: number }>;
@@ -47,6 +54,23 @@ export default function Station() {
 
   const prof = me.online;
   const type = me.shipType;
+  const info = me.station;
+
+  // A bordo de la nave de otro: solo queda esperar a que despegue, o bajarse
+  if (info?.pilot) {
+    return (
+      <div className="fixed inset-0 z-[350] flex animate-gs-fade items-center justify-center bg-gs-void/96 px-6 font-body text-white">
+        <section className="gs-panel flex w-full max-w-[520px] flex-col items-center gap-5 p-8 text-center">
+          <h1 className="m-0 font-display text-[28px] font-black">{t("online.aboard", { name: info.pilot.name })}</h1>
+          <ShipPreview type={info.pilot.shipType} w={340} h={200} />
+          <p className="m-0 text-[15px] text-gs-grey-2">{t("online.aboardSub")}</p>
+          <button className="gs-btn w-full" onClick={() => onlineSend("leaveCrew")}>
+            {t("online.leaveCrew")}
+          </button>
+        </section>
+      </div>
+    );
+  }
   const cargo = Object.entries(prof.cargo);
   const cargoValue = cargo.reduce((s, [ore, n]) => s + n * (catalog.ores[ore]?.price ?? 0), 0);
   const used = cargo.reduce((s, [, n]) => s + n, 0);
@@ -165,6 +189,40 @@ export default function Station() {
               </button>
             </section>
 
+            {/* Tripulación: la mía, si la nave tiene torretas, y naves con plaza libre */}
+            <section className="gs-panel flex flex-col gap-2.5 p-4">
+              <span className="gs-eyebrow text-gs-grey-3">{t("online.crew")}</span>
+              {info && info.seats > 0 && (
+                <p className="m-0 text-[14px] text-gs-grey-2">
+                  {t("online.crewSeats", { n: info.crew.length, total: info.seats })}
+                </p>
+              )}
+              {info?.crew.map((c) => (
+                <div key={c.id} className="flex items-center gap-3">
+                  <span className="flex-1 truncate text-[15px] font-bold">{c.name}</span>
+                  <button className="gs-btn gs-btn-danger px-3 py-2 text-[14px]" onClick={() => onlineSend("kick", { id: c.id })}>
+                    {t("online.kick")}
+                  </button>
+                </div>
+              ))}
+              {info?.boardable.map((o) => (
+                <div key={o.id} className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-bold">{o.name}</div>
+                    <div className="text-[13px] text-gs-grey-3">
+                      {ships[o.shipType]?.label} · {t("online.freeSeats", { n: o.free })}
+                    </div>
+                  </div>
+                  <button className="gs-btn px-3 py-2 text-[14px]" onClick={() => onlineSend("board", { id: o.id })}>
+                    {t("online.board")}
+                  </button>
+                </div>
+              ))}
+              {info && info.seats === 0 && info.boardable.length === 0 && (
+                <p className="m-0 text-[14px] text-gs-grey-3">{t("online.noBoardable")}</p>
+              )}
+            </section>
+
             {/* Mejoras */}
             <section className="gs-panel flex flex-col gap-3 p-4">
               <span className="gs-eyebrow text-gs-grey-3">{t("online.upgrades")}</span>
@@ -197,7 +255,7 @@ export default function Station() {
           </div>
         </div>
 
-        <footer className="flex flex-wrap gap-3">
+        <footer className="sticky bottom-0 -mx-2 flex flex-wrap gap-3 bg-gs-void px-2 py-4">
           <button className="gs-btn gs-btn-ghost" onClick={() => roomLeave()}>
             {t("online.exit")}
           </button>

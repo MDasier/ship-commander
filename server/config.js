@@ -287,7 +287,7 @@ const DEFAULTS = {
       shield: { price: 450, max: 3, step: 0.3 },
       engine: { price: 600, max: 3, step: 0.15 },
     },
-    SHIP_PRICES: { interceptor: 4000, bomber: 9000, emp: 12000 },
+    SHIP_PRICES: { interceptor: 4000, gunship: 6000, bomber: 9000, emp: 12000, capital: 30000 },
     // Piratas de la zona sin ley
     PIRATES: 4,
     PIRATE_RESPAWN_MS: 20000,

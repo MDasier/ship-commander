@@ -230,6 +230,8 @@ interface Player {
   // Modo Online
   online?: OnlineProfile;
   docked?: boolean;
+  ridingWith?: string | null;  // piloto con el que va de tripulante (sobrevive a la muerte de la nave)
+  parkedHp?: number;           // casco de su propia nave mientras va en la de otro
   deathSettled?: boolean;      // ya se cobró esta muerte
   killedBy?: string | null;
   bountyPaid?: boolean;        // piratas: recompensa ya entregada

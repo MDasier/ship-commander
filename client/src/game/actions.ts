@@ -104,7 +104,7 @@ export function releaseBeamCharge(cancel = false) {
 // ── Láser de minado (modo Online): mantener pulsado ──
 export function isMiner(): boolean {
   const me = getMe();
-  return !!(S.online && me && S.shipMeta?.[me.shipType]?.mining);
+  return !!(S.online && me && !me.pilotingFor && S.shipMeta?.[me.shipType]?.mining);
 }
 export function setMining(on: boolean) {
   if (S.miningHeld === on) return;

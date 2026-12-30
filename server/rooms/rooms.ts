@@ -84,7 +84,12 @@ function removeFromRoom(player: Player): void {
   if (!room) return;
 
   // Zona Online: es permanente y no tiene tripulación ni lobby al que avisar
+  // (los tripulantes de una nave que se va los recoge stepOnline)
   if (room.online) {
+    detachGunner(room, player);
+    player.gunnerId = null;
+    player.gunnerIds = undefined;
+    player.ridingWith = null;
     delete room.players[player.id];
     player.roomId = null;
     player.docked = false;

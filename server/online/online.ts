@@ -10,6 +10,7 @@ const { makeBot } = require("../ai/ai.ts");
 const { ZONES, START_ZONE, getZoneRoom } = require("./zones.ts");
 const { stepMining, regrowOre } = require("./mining.ts");
 const { sendSnapshots } = require("./snapshot.ts");
+const { crewOf, canBoard, board, unseat, shipmates } = require("./crew.ts");
 const {
   ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, recoverPrice, repairPrice,
 } = require("./profile.ts");
@@ -21,6 +22,8 @@ const hasHumans = (room: Room): boolean => Object.values(room.players).some(p =>
 function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   const def = ZONES[zoneId];
   const next: Room = getZoneRoom(zoneId);
+  const from: Room | undefined = (Object.keys(ZONES).map(getZoneRoom) as Room[]).find(r => r.players[p.id]);
+  const crew: Player[] = from ? crewOf(p, from) : [];
 
   for (const id of Object.keys(ZONES)) delete getZoneRoom(id).players[p.id];
   next.players[p.id] = p;
@@ -44,12 +47,16 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
       sweet: O.MINING_SWEET, repairPerHp: O.REPAIR_COST_PER_HP, recoverFraction: O.RECOVER_FRACTION,
     },
   });
+
+  crew.forEach(g => enterZone(g, zoneId, x, y));   // la tripulación viaja con la nave
 }
 
 // Deja al piloto atracado en la estación con la nave activa a punto.
 function spawnAtStation(p: Player): void {
   const { x, y } = ZONES[START_ZONE].station;
   p.shipType = ensureProfile(p).ship;
+  p.pilotingFor = null;
+  p.ridingWith = null;
   p.dead = false;
   p.deadAt = null;
   p.docked = true;
@@ -73,6 +80,9 @@ function joinOnline(p: Player): void {
 function settleDeath(p: Player): void {
   const prof = ensureProfile(p);
   p.deathSettled = true;
+  p.respawnReadyAt = Date.now() + CFG.ONLINE.RESPAWN_MS;
+  // Tripulante: la nave perdida no era suya, así que no paga ni pierde nada
+  if (p.ridingWith) { notifyPlayer(p.id, "online.crewShipLost"); return; }
   p.mining = false;
   p.mineBeam = null;
   p.jumpTicks = 0;
@@ -87,7 +97,6 @@ function settleDeath(p: Player): void {
     prof.lost[p.shipType] = lost;
     delete prof.upgrades[p.shipType];
   }
-  p.respawnReadyAt = Date.now() + CFG.ONLINE.RESPAWN_MS;
 }
 
 // ── Piratas ──────────────────────────────────────────────────
@@ -103,8 +112,11 @@ function stepPirates(room: Room): void {
       b.bountyPaid = true;
       const killer = b.killedBy ? room.players[b.killedBy] : null;
       if (killer?.online) {
-        killer.online.credits += CFG.ONLINE.PIRATE_BOUNTY;
-        notifyPlayer(killer.id, "online.bounty");
+        const team: Player[] = shipmates(killer, room);
+        for (const mate of team) {
+          mate.online!.credits += Math.ceil(CFG.ONLINE.PIRATE_BOUNTY / team.length);
+          notifyPlayer(mate.id, team.length > 1 ? "online.bountyShared" : "online.bounty");
+        }
       }
       room.nextPirateAt = now + CFG.ONLINE.PIRATE_RESPAWN_MS;
     }
@@ -150,10 +162,16 @@ function stepJump(p: Player, room: Room): void {
 
 function stepOnline(room: Room): void {
   for (const p of Object.values(room.players)) {
+    if (!room.players[p.id]) continue;       // acaba de saltar con su piloto en este mismo tick
     if (p.isBot) { capSpeed(p); continue; }
     if (p.dead) {
       if (!p.deathSettled) settleDeath(p);
       else if (Date.now() > (p.respawnReadyAt ?? 0)) spawnAtStation(p);
+      continue;
+    }
+    if (p.pilotingFor) {
+      // El piloto se ha desconectado: el tripulante vuelve a la estación
+      if (!room.players[p.pilotingFor]) { spawnAtStation(p); notifyPlayer(p.id, "online.pilotLeft"); }
       continue;
     }
     if (p.docked) continue;
@@ -184,7 +202,7 @@ function pay(prof: OnlineProfile, price: number): boolean {
   return true;
 }
 
-function stationAction(p: Player, msg: any): void {
+function stationAction(p: Player, room: Room, msg: any): void {
   const O = CFG.ONLINE;
   const prof = ensureProfile(p);
   const id = String(msg.id ?? "");
@@ -194,7 +212,22 @@ function stationAction(p: Player, msg: any): void {
       p.docked = false;
       p.cargoFullWarned = false;
       p.y += 170;
+      crewOf(p, room).forEach((g: Player) => { g.docked = false; });
       return;
+
+    case "board": {
+      const pilot = Object.hasOwn(room.players, id) ? room.players[id] : undefined;
+      if (!canBoard(p, pilot, room)) { notifyPlayer(p.id, "online.boardFailed"); return; }
+      board(p, pilot, room);
+      notifyPlayer(pilot!.id, "online.crewJoined");
+      return;
+    }
+
+    case "kick": {
+      const g = crewOf(p, room).find((c: Player) => c.id === id);
+      if (g) { unseat(g, room); notifyPlayer(g.id, "online.kicked"); }
+      return;
+    }
 
     case "sell":
       for (const [ore, n] of Object.entries(prof.cargo) as Array<[string, number]>) prof.credits += n * (O.ORES[ore]?.price ?? 0);
@@ -214,6 +247,7 @@ function stationAction(p: Player, msg: any): void {
       // Con carga o daños no se cambia de nave: evitaría pagar la reparación
       if (!prof.owned.includes(id) || id === p.shipType) return;
       if (Object.keys(prof.cargo).length || repairPrice(p) > 0) { notifyPlayer(p.id, "online.swapBlocked"); return; }
+      crewOf(p, room).forEach((g: Player) => { unseat(g, room); notifyPlayer(g.id, "online.kicked"); });
       prof.ship = id;
       p.shipType = id;
       applyOnlineStats(p);
@@ -258,10 +292,23 @@ function interact(p: Player, room: Room): void {
     p.vx = 0; p.vy = 0;
     p.fuel = 100;
     p.flaresLeft = p.maxFlares;
+    crewOf(p, room).forEach((g: Player) => { g.docked = true; });
     return;
   }
   const atGate = def.gates.some((g: ZoneGate) => Math.hypot(g.x - p.x, g.y - p.y) < CFG.ONLINE.GATE_RANGE);
   if (atGate && !p.jumpTicks) p.jumpTicks = CFG.ONLINE.JUMP_TICKS;
+}
+
+// Dejar la nave de otro. En la estación se vuelve a la nave propia; en vuelo, una
+// cápsula lleva al tripulante de vuelta a la estación.
+function leaveCrew(p: Player, room: Room): void {
+  if (!p.pilotingFor) return;
+  const docked = p.docked;
+  unseat(p, room);
+  if (docked) return;
+  const hp = p.hp;
+  spawnAtStation(p);
+  p.hp = hp;
 }
 
 // Mensajes de sala que no aplican en el mundo abierto (equipos, reaparición, naves…)
@@ -280,11 +327,18 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
   }
   if (!room?.online) return msg.type === "online";
 
+  if (p.pilotingFor && !p.dead) {
+    // Tripulante: solo apunta, dispara la torreta o se baja (Supr = "suicide" en co-op)
+    if (msg.type === "suicide" || (msg.type === "online" && msg.action === "leaveCrew")) { leaveCrew(p, room); return true; }
+    if (["online", "flare", "special", "selfDestruct"].includes(msg.type) || ROOM_ONLY.has(msg.type)) return true;
+    return !!p.docked && SHIP_CONTROLS.has(msg.type);
+  }
+
   if (msg.type === "online") {
     if (p.dead) return true;
     if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
     else if (msg.action === "interact") { if (!p.docked) interact(p, room); }
-    else if (p.docked) stationAction(p, msg);
+    else if (p.docked) stationAction(p, room, msg);
     return true;
   }
 

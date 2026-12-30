@@ -118,6 +118,8 @@ Hoja de ruta y decisiones de diseño en `docs/online-roadmap.md`. Vive en `serve
 - **Mensajes:** el cliente envía `joinOnline` y `{ type: "online", action }` (`undock`, `interact`, `mine`, `sell`, `repair`, `buyShip`, `selectShip`, `upgrade`, `recover`). `handleOnlineMessage` se ejecuta antes que el `switch` normal y descarta los mensajes de sala que aquí no aplican.
 - **Naves exclusivas:** `onlineOnly: true` en `SHIP_TYPES`. No se ofrecen ni se aceptan en co-op ni en práctica.
 - **Progreso** (`profile.ts`): en memoria y ligado a la conexión. Recargar la página lo pierde.
+- **Tripulación** (`crew.ts`): reutiliza los vínculos piloto↔artillero del co-op (`pilotingFor`, `gunnerId`, `gunnerIds`). Se sube en la estación (`board`, `kick`, `leaveCrew`), la tripulación cambia de zona con la nave y la recompensa se reparte.
+- `ONLINE_START_CREDITS` (env) cambia los créditos iniciales, para probar naves caras sin tener que ganarlas.
 - **Vista de cabina** (`game/render/cockpit.ts`): proyecta el mismo plano 2D en primera persona. Es solo dibujo y puntería; se usa en la minera y en las torretas de Gunship y Capital. `S.cockpitOn` indica si está activa.
 - **Cliente:** `game/render/online.ts` (canvas) y `ui/Station.tsx` (hangar). `S.online` es `null` fuera de este modo.
 - Economía, minería y piratas se ajustan en `CFG.ONLINE` (`server/config.js`).

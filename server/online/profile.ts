@@ -9,7 +9,8 @@ const STARTER_SHIPS = ["miner", "fighter"];
 function ensureProfile(p: Player): OnlineProfile {
   if (!p.online) {
     p.online = {
-      credits: CFG.ONLINE.START_CREDITS,
+      // La variable de entorno sirve para probar sin tener que ganar los créditos antes
+      credits: Number(process.env.ONLINE_START_CREDITS) || CFG.ONLINE.START_CREDITS,
       ship: STARTER_SHIPS[0],
       owned: [...STARTER_SHIPS],
       upgrades: {},

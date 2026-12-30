@@ -5,12 +5,14 @@
 
 const CFG = require("../config");
 const { clients } = require("../state.ts") as { clients: Map<string, any> };
+const { stationInfo } = require("./crew.ts");
 
 const PUBLIC_FIELDS = [
   "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
   "angle", "shipType", "radarSignature", "hitFlash", "shieldFlash", "shieldHitAngle", "beamHit",
   "beamCharge", "emp", "empDisabled", "isBot", "docked", "mineBeam", "jumpTicks",
   "kills", "deaths", "assists", "damageDealt",
+  "pilotingFor", "gunnerId", "gunnerIds", "turretAngle", "turretAngles",
 ] as const;
 
 const OWN_FIELDS = [
@@ -46,6 +48,7 @@ function sendSnapshots(room: Room, step: number): void {
     const players: Record<string, unknown> = {};
     for (const p of near(all)) if (!p.docked || p === me) players[p.id] = pick(p, PUBLIC_FIELDS);
     players[me.id] = pick(me, OWN_FIELDS, pick(me, PUBLIC_FIELDS));
+    if (me.docked) (players[me.id] as any).station = stationInfo(me, room);
 
     ws.send(JSON.stringify({
       type: "state",
