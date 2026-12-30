@@ -18,7 +18,8 @@ const { useAbility, stepTimers } = require("./abilities.ts");
 const { stepBoss } = require("./boss.ts");
 const { scan, stepExplore } = require("./explore.ts");
 const { stepEvents } = require("./events.ts");
-const { stepMarket } = require("./market.ts");
+const { stepMarket, inspect } = require("./market.ts");
+const { stepJobs } = require("./refinery.ts");
 const { stepAltitude } = require("./altitude.ts");
 const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
@@ -185,6 +186,7 @@ function stepOnline(room: Room): void {
       else if (Date.now() > (p.respawnReadyAt ?? 0)) spawnAtStation(p);
       continue;
     }
+    stepJobs(p);
     if (p.pilotingFor) {
       // El piloto se ha desconectado: el tripulante vuelve a la estación
       p.z = room.players[p.pilotingFor]?.z;
@@ -234,6 +236,7 @@ function interact(p: Player, room: Room): void {
     p.z = 0; p.vz = 0; p.pitch = 0;
     p.fuel = 100;
     p.flaresLeft = p.maxFlares;
+    inspect(p, room.zoneId!);
     crewOf(p, room).forEach((g: Player) => { g.docked = true; });
     setWingsDocked(p, room, true);
     return;

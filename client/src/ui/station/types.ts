@@ -24,6 +24,12 @@ export type StationInfo = {
   story: { next: { contact: string; mission: Mission } | null; total: number };
   logs: number;
   points: number; respec: number; repair: number; recover: number;
+  shop: Record<string, { stock: number; unit: number; some: number; someCost: number; max: number; maxCost: number }>;
+  refinery: {
+    max: number;
+    jobs: { id: string; zone: string; item: string; n: number; left: number; total: number }[];
+    quotes: Record<string, Record<string, { out: number; fee: number; seconds: number }>>;
+  };
   cargoValue: Record<string, number>; sources: Record<string, string[]>; ships: Record<string, number>; upgrades: Record<string, number>;
 };
 // Estación → mercancía → precio actual para este piloto.
@@ -35,7 +41,7 @@ export type Pilot = {
 };
 export type Talent = { tree: string; step: number; max: number; gate: number };
 export type Catalog = {
-  ores: Record<string, { price: number }>;
+  ores: Record<string, { price: number; refined?: boolean; trade?: boolean; illegal?: boolean }>;
   upgrades: Record<string, { price: number; max: number; step: number; ships?: string[] }>;
   factions: Record<string, { contact: string; perk: number }>;
   ranks: number[]; talents: Record<string, Talent>; maxLevel: number; xpToNext: number[];

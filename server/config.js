@@ -362,6 +362,18 @@ const DEFAULTS = {
       umbrite:  { price: 85, hard: 0.90, unstable: 0.20, sweet: [0.60, 0.80], rate: 0.6 },
       scrap:    { price: 16, hard: 0.60, unstable: 0.04, sweet: [0.45, 0.85] },   // de desguace
       parts:    { price: 75, hard: 0.60, unstable: 0.04, sweet: [0.45, 0.85] },
+      // Refinados: salen de la refinería
+      ferrite_r: { price: 20, refined: true },
+      silica_r: { price: 23, refined: true },
+      cobalt_r: { price: 47, refined: true },
+      titanite_r: { price: 55, refined: true },
+      heliox_r: { price: 94, refined: true },
+      umbrite_r: { price: 166, refined: true },
+      // Comercio: se compran en una estación y se venden en otra. stock: unidades a la vez
+      rations:    { price: 18,  trade: true, stock: 160 },
+      meds:       { price: 58,  trade: true, stock: 110 },
+      chips:      { price: 95,  trade: true, stock: 90 },
+      contraband: { price: 150, trade: true, stock: 30, illegal: true },
     },
     MARKET: {
       TICK_MS: 45000,            // cada cuánto se mueven los precios
@@ -369,6 +381,11 @@ const DEFAULTS = {
       PULL: 0.08,                // fuerza con la que vuelven a su valor normal
       MIN: 0.5, MAX: 1.8,
       IMPACT: 0.006,             // lo que baja el precio cada unidad vendida
+      TRADE_IMPACT: 0.0022,      // en el comercio, que mueve mucho más volumen
+      SPREAD: 1.08,              // la estación vende algo más caro de lo que compra
+      RESTOCK: 0.12,             // parte del almacén que se repone en cada movimiento
+      // Contrabando: riesgo de registro al atracar en puerto seguro
+      INSPECT_CHANCE: 0.35, INSPECT_FINE: 0.25, INSPECT_REP: 25,
       SHORTAGE_CHANCE: 0.12,     // por movimiento, en una mercancía de una estación
       SHORTAGE_MULT: 1.7,
       SHORTAGE_MS: 300000,
@@ -410,6 +427,16 @@ const DEFAULTS = {
     EVENT_EVERY_MS: 210000,
     STORM_MS: 70000,
     CONVOY_REWARD: 1100,
+    // Refinería. yield: unidades que salen por cada una que entra. fee: parte del valor
+    // que se paga. base + perUnit: segundos que tarda.
+    REFINERY: {
+      MAX_JOBS: 3,
+      METHODS: {
+        fast:     { yield: 0.58, fee: 0.05, base: 25, perUnit: 0.5 },
+        standard: { yield: 0.68, fee: 0.08, base: 60, perUnit: 1.5 },
+        careful:  { yield: 0.80, fee: 0.14, base: 120, perUnit: 3.5 },
+      },
+    },
     // Restos de naves
     WRECK_LIFE_MS: 240000,
     DERELICTS: 5,                // pecios que hay siempre a la deriva en cada zona sin ley

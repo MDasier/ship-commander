@@ -15,7 +15,8 @@ const {
   ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, shipPrice, recoverPrice, repairPrice,
   learnTalent, freePoints,
 } = require("./profile.ts");
-const { valueOf, sellTo } = require("./market.ts");
+const { valueOf, sellTo, buy, shopFor } = require("./market.ts");
+const { startJob, collectJob, refineryInfo } = require("./refinery.ts");
 
 function pay(prof: OnlineProfile, price: number): boolean {
   if (!(price >= 0) || prof.credits < price) return false;
@@ -80,6 +81,10 @@ function stationAction(p: Player, room: Room, msg: any): void {
     case "sell":
       sell(p, zoneId, id);
       return;
+
+    case "buy": buy(p, zoneId, id, Number(msg.n)); return;
+    case "refine": startJob(p, zoneId, id, String(msg.method ?? "")); return;
+    case "collect": collectJob(p, zoneId, id); return;
 
     case "repair":
       if (pay(prof, repairPrice(p))) p.hp = p.maxHp;
@@ -160,6 +165,8 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
     // Lo que daría la estación por todo lo que se lleva de cada cosa
     cargoValue: Object.fromEntries((Object.entries(p.online!.cargo) as Array<[string, number]>)
       .filter(([item]) => item !== "crate").map(([item, n]) => [item, valueOf(p, zoneId, item, n)])),
+    shop: shopFor(p, zoneId),
+    refinery: refineryInfo(p),
     sources: Object.fromEntries(Object.keys(ZONES).map(z => [z, Object.keys(ZONES[z].ores)])),
     ships: Object.fromEntries(Object.keys(O.SHIP_PRICES).map(s => [s, shipPrice(p, s)])),
     upgrades: Object.fromEntries(Object.keys(O.UPGRADES).map(u => [u, upgradePrice(p, u, upgradeLevel(p, u))])),

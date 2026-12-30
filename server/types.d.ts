@@ -119,6 +119,7 @@ interface OnlineProfile {
   talents: Record<string, number>;
   missions: Mission[];
   board: { zone: string; at: number; offers: Mission[] } | null;
+  jobs: Array<{ id: string; zone: string; item: string; n: number; startAt: number; readyAt: number; told?: boolean }>;  // refinería
   story: number;                                      // siguiente capítulo
   logs: number[];                                     // entradas de la bitácora encontradas
   wanted: number;                                     // recompensa por su cabeza

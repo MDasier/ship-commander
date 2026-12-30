@@ -11,6 +11,7 @@ interface ZoneDef {
   gates: ZoneGate[];
   fields: Array<{ x: number; y: number; r: number; count: number }>;
   ores: Record<string, number>;   // mineral → peso en el reparto
+  sells?: string[];               // mercancías de comercio que vende su estación
   market: Record<string, number>; // multiplicador de lo que paga aquí la estación
   oreMult: number;
   pirates: boolean;
@@ -34,7 +35,8 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 9800, y: 3600, r: 1500, count: 18 },
     ],
     ores: { ferrite: 6, silica: 5 },
-    market: { titanite: 1.1, heliox: 1.05, umbrite: 1.15 },
+    market: { titanite: 1.1, heliox: 1.05, umbrite: 1.15, rations: 0.72, meds: 0.76, chips: 1.28, contraband: 1.65 },
+    sells: ["rations", "meds"],
     oreMult: 1,
     pirates: false,
     pirateShips: [],
@@ -52,7 +54,8 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 14400, y: 14200, r: 1700, count: 20 },
     ],
     ores: { cobalt: 5, titanite: 4, heliox: 1 },
-    market: { ferrite: 1.35, silica: 1.3, titanite: 0.9, scrap: 1.2 },
+    market: { ferrite: 1.35, silica: 1.3, titanite: 0.9, scrap: 1.2, rations: 1.32, meds: 1.27, chips: 0.76, contraband: 0.72 },
+    sells: ["chips", "contraband"],
     oreMult: 1.4,
     pirates: true,
     pirateShips: ["fighter", "fighter", "interceptor"],

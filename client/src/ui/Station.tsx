@@ -7,12 +7,13 @@ import HangarTab from "./station/HangarTab";
 import MarketTab from "./station/MarketTab";
 import MissionsTab from "./station/MissionsTab";
 import PilotTab from "./station/PilotTab";
+import RefineryTab from "./station/RefineryTab";
 import { money, type Catalog, type OnlineShip, type Pilot } from "./station/types";
 
 // Interfaz de la estación en el modo Online: se muestra mientras la nave está atracada.
 // Todo lo decide el servidor; aquí solo se envía la acción y se refleja lo que vuelve.
 
-const TABS = { hangar: HangarTab, missions: MissionsTab, market: MarketTab, pilot: PilotTab, crew: CrewTab };
+const TABS = { hangar: HangarTab, missions: MissionsTab, market: MarketTab, refinery: RefineryTab, pilot: PilotTab, crew: CrewTab };
 type TabId = keyof typeof TABS;
 
 export default function Station() {
@@ -49,6 +50,7 @@ export default function Station() {
   // Avisos junto a la pestaña: misiones por cobrar y puntos de talento sin gastar
   const badges: Partial<Record<TabId, number>> = {
     missions: info.missions.filter((m) => m.claimable).length,
+    refinery: info.refinery.jobs.filter((j) => j.left === 0 && j.zone === online.zone.id).length,
     pilot: info.points,
     crew: info.invite ? 1 : 0,
   };

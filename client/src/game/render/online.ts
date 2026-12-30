@@ -13,7 +13,10 @@ import { setMiningSound } from "../../sounds.js";
 
 export const ORE_COLORS = {
   ferrite: "#e08a4a", silica: "#a8f0ff", cobalt: "#5aa2ff", titanite: "#ff6fae", heliox: "#ffe066", umbrite: "#b06bff",
-  scrap: "#9aa7b5", parts: "#6ff0d0", crate: "#c9a26b" };
+  scrap: "#9aa7b5", parts: "#6ff0d0", crate: "#c9a26b",
+  ferrite_r: "#ffb277", silica_r: "#dcfaff", cobalt_r: "#96c6ff", titanite_r: "#ffa8cf", heliox_r: "#fff2ad", umbrite_r: "#d3a8ff",
+  rations: "#b5d46a", meds: "#ff8a8a", chips: "#55e0c0", contraband: "#ff5a4a",
+};
 const SALVAGE = ["scrap", "parts"];
 const FONT = "'Courier New', monospace";
 const TAU = Math.PI * 2;
