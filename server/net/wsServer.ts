@@ -49,9 +49,13 @@ function startGameServer(port: number): any {
 
     if (safePath === "/admin.html" && !adminAuthorized(req, res)) return;
 
-    fs.readFile(fullPath, (err: any, data: any) => {
+    // Rutas de React Router (/solo, /lobby, /game…): no son ficheros, se sirve
+    // index.html para que refrescar o reconectar no devuelva un 404.
+    const filePath = path.extname(fullPath) ? fullPath : path.join(clientDir, "index.html");
+
+    fs.readFile(filePath, (err: any, data: any) => {
       if (err) { res.writeHead(404); res.end("Not found"); return; }
-      const mime = MIME_TYPES[path.extname(fullPath)] || "application/octet-stream";
+      const mime = MIME_TYPES[path.extname(filePath)] || "application/octet-stream";
       res.writeHead(200, { "Content-Type": mime });
       res.end(data);
     });
