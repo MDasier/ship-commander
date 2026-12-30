@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Routes, Route, useNavigate } from "react-router";
 import MainMenu from "./ui/MainMenu";
+import Station from "./ui/Station";
 import CoopRooms from "./ui/CoopRooms";
 import Room from "./ui/Room";
 import FlySolo from "./ui/FlySolo";
@@ -36,6 +37,7 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [dead, setDead] = useState(false);
   const [scoreboard, setScoreboard] = useState(false);
+  const [docked, setDocked] = useState(false);
   // Overlay de arranque: visible al cargar hasta conectar (salvo que ya
   // estuviéramos conectados al montar, p. ej. si el "open" llegó antes).
   const [boot, setBoot] = useState<{ cold: boolean } | null>(() => (isEverConnected() ? null : { cold: false }));
@@ -101,6 +103,8 @@ export default function App() {
     window.addEventListener("chat", onChat as EventListener);
     window.addEventListener("dead", onDead as EventListener);
     window.addEventListener("scoreboard", onScore as EventListener);
+    const onDocked = (e: Event) => setDocked((e as CustomEvent<boolean>).detail);
+    window.addEventListener("docked", onDocked as EventListener);
     window.addEventListener("boot", onBoot as EventListener);
     // Por si el "open" del WS (hideBoot) ocurrió entre el render y este efecto:
     // re-chequeamos y ocultamos el overlay de arranque si ya estamos conectados.
@@ -110,6 +114,7 @@ export default function App() {
       window.removeEventListener("chat", onChat as EventListener);
       window.removeEventListener("dead", onDead as EventListener);
       window.removeEventListener("scoreboard", onScore as EventListener);
+      window.removeEventListener("docked", onDocked as EventListener);
       window.removeEventListener("boot", onBoot as EventListener);
     };
   }, []);
@@ -125,6 +130,7 @@ export default function App() {
         {/* MobiGlass / panel de muerte / game over / chat siguen en game.js (legacy). */}
         <Route path="*" element={null} />
       </Routes>
+      {docked && <Station />}
       {dead && <DeadPanel />}
       {scoreboard && <Scoreboard />}
       {gameOver && <GameOver isHost={gameOver.isHost} solo={gameOver.solo} />}

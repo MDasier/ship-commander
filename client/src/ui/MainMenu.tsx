@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useI18n } from "../hooks/useI18n";
-import { getPlayerName, setPlayerName, menuPlayOnline, menuSolo, SUPPORT_URL } from "../game";
+import { getPlayerName, setPlayerName, joinOnline, menuPlayOnline, menuSolo, SUPPORT_URL } from "../game";
 import { Backdrop, BrandTitle, Icon, InfoDot, LangToggle } from "./ds";
 
 // Menú principal migrado a React (Fase 1), reskin GuildSwarm cockpit con Tailwind.
@@ -34,6 +34,11 @@ export default function MainMenu() {
   const onCoop = () => {
     if (!save()) return;
     menuPlayOnline();
+  };
+
+  const onOnline = () => {
+    if (!save()) return;
+    joinOnline();
   };
 
   const onSolo = () => {
@@ -101,6 +106,21 @@ export default function MainMenu() {
 
         {/* Acciones — variante "Cuadr." (grid 2×2) del handoff */}
         <div className="grid w-full max-w-[560px] grid-cols-2 gap-3.5">
+          {/* Online: la entrada principal, a doble ancho y doble alto */}
+          <button
+            className="gs-action gs-action-online col-span-2 min-h-[200px] flex-col items-start justify-between gap-3.5"
+            onClick={onOnline}
+          >
+            <span className="grid h-[44px] w-[44px] place-items-center text-gs-gold-bright">
+              <Icon name="online" size={42} />
+            </span>
+            <span className="text-[34px] leading-none">
+              {t("menu.online")}
+              <span className="mt-2.5 block font-body text-[15px] font-semibold normal-case tracking-normal text-gs-grey-2">
+                {t("menu.onlineSub")}
+              </span>
+            </span>
+          </button>
           {actions.map((a) => (
             <button
               key={a.id}

@@ -46,6 +46,21 @@ function spawnBeamImpact(wx, wy, team) {
   }
 }
 
+// Esquirlas que saltan del punto que está cortando el láser de minado.
+function spawnOreSpark(wx, wy, awayAngle, color) {
+  const angle = awayAngle + (Math.random() - 0.5) * 2;
+  const speed = Math.random() * 4 + 1;
+  particles.push({
+    x: wx, y: wy,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    life: 1,
+    decay: Math.random() * 0.04 + 0.025,
+    size: Math.random() * 2.4 + 0.8,
+    color: Math.random() < 0.3 ? "#ffffff" : color,
+  });
+}
+
 function spawnThrustParticle(wx, wy, angle) {
   const spread = (Math.random() - 0.5) * 0.7;
   const backAngle = angle + Math.PI + spread;
@@ -121,6 +136,6 @@ function drawParticles(ctx, camX, camY) {
 
 // ── Superficie pública del módulo (consumida por game.js como ES module) ──
 export {
-  spawnExplosion, spawnBeamImpact, spawnThrustParticle, spawnSmokeParticle,
+  spawnExplosion, spawnBeamImpact, spawnThrustParticle, spawnOreSpark, spawnSmokeParticle,
   updateParticles, drawStars, drawParticles,
 };

@@ -1,15 +1,15 @@
-// Genera tools/ship-presets.js a partir de SHIP_SHAPES en client/game.js.
+// Genera tools/ship-presets.js a partir de SHIP_SHAPES en client/src/game/shapes.ts.
 // Úsalo para refrescar las plantillas del editor tras cambiar formas en el juego:
 //   node tools/gen-presets.js
 const fs = require("fs");
 const path = require("path");
 
-const gamePath = path.join(__dirname, "..", "client", "src", "game.js");
+const gamePath = path.join(__dirname, "..", "client", "src", "game", "shapes.ts");
 const src = fs.readFileSync(gamePath, "utf8");
 
 const marker = "const SHIP_SHAPES =";
 const mi = src.indexOf(marker);
-if (mi === -1) { console.error("No se encontró SHIP_SHAPES en game.js"); process.exit(1); }
+if (mi === -1) { console.error("No se encontró SHIP_SHAPES en shapes.ts"); process.exit(1); }
 
 // Extrae el literal de objeto contando llaves balanceadas
 let i = src.indexOf("{", mi);

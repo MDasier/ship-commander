@@ -100,6 +100,17 @@ export function releaseBeamCharge(cancel = false) {
   ws.send(JSON.stringify({ type: "beamCharge", charging: false, cancel }));
 }
 
+// ── Láser de minado (modo Online): mantener pulsado ──
+export function isMiner(): boolean {
+  const me = getMe();
+  return !!(S.online && me && S.shipMeta?.[me.shipType]?.mining);
+}
+export function setMining(on: boolean) {
+  if (S.miningHeld === on) return;
+  S.miningHeld = on;
+  ws.send(JSON.stringify({ type: "online", action: "mine", on }));
+}
+
 // ── Spectator ──
 export function cycleSpectator() {
   const living = Object.values(S.players).filter((p: any) => !p.dead && p.id !== S.myId);

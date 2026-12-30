@@ -221,6 +221,17 @@
   }
   .gs-action:focus-visible { @apply outline-2 outline-offset-[3px] outline-gs-gold-bright; }
 
+  /* Variante "Online": la acción principal del menú */
+  .gs-action-online {
+    @apply border-gs-gold-bright/60 text-white shadow-gs-glow;
+    border-left-color: var(--color-gs-gold-bright);
+    background:
+      radial-gradient(circle at 88% 18%, rgba(255, 198, 25, 0.32), transparent 42%),
+      radial-gradient(circle at 62% 120%, rgba(53, 67, 221, 0.55), transparent 58%),
+      var(--color-gs-void-soft);
+  }
+  .gs-action-online:hover { @apply translate-x-0 border-gs-gold-bright shadow-gs-glow-strong; }
+
   /* Variante "apoyo" (acento rosa en el borde-izq) */
   .gs-action-support { border-left-color: var(--color-gs-pink); }
   .gs-action-support:hover {

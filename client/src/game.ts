@@ -138,6 +138,38 @@ function resetClientState() {
   cancelSd();
   hideDeadPanel();
   S.soloMode = false; S.waveMode = false; S.waveNum = 0; S.enemiesLeft = 0; S.waveBanner = null; S.teamLives = null;
+  S.online = null; S.miningHeld = false; S.world = { width: 10000, height: 10000 };
+  setDocked(false);
+}
+
+// ── Modo Online ──────────────────────────────────────────────
+// El hangar (Station.tsx) se monta mientras la nave está atracada.
+function setDocked(v) {
+  if (v === S.docked) return;
+  S.docked = v;
+  window.dispatchEvent(new CustomEvent("docked", { detail: v }));
+}
+function joinOnline() {
+  if (!requireName()) return false;
+  initAudio();
+  applyStoredVolumes();
+  ws.send(JSON.stringify({ type: "joinOnline" }));
+  return true;
+}
+function onlineSend(action, extra = {}) { ws.send(JSON.stringify({ type: "online", action, ...extra })); }
+function getOnline() { return S.online; }
+
+// Entrada a una zona (al conectar, al saltar o al reaparecer): sustituye el mundo entero.
+function enterZone(data) {
+  if (!S.online) { resetClientState(); S.uiState = "inRoom"; }
+  S.online = { zone: data.zone, catalog: data.catalog };
+  S.asteroids = data.asteroids;
+  S.world = data.world;
+  S.stateBuffer = []; S.players = {}; S.bullets = []; S.missiles = []; S.flares = [];
+  S.deadIds = new Set(); S.targetId = null; S.clientDeadAt = null;
+  S.zoneAt = performance.now();
+  clearAsteroidCache();
+  if (!S.inGame) beginGame();
 }
 
 // Vuelve al lobby desde cualquier estado (game over, partida en curso o muerto).
@@ -290,6 +322,15 @@ function startSolo({ mode = "waves", size = "large", durationS = 300, shipType =
   ws.send(JSON.stringify({ type: "startSolo", mode, size, durationS, shipType }));
 }
 
+function beginGame() {
+  menu.style.display = "none";
+  S.inGame = true;
+  // Desmonta cualquier overlay de menú React (p. ej. FlySolo) al entrar en juego.
+  window.dispatchEvent(new CustomEvent("menu-screen", { detail: "game" }));
+  S.deadIds = new Set();
+  startMusic();
+}
+
 ws.onmessage = e => {
 
   const data = JSON.parse(e.data);
@@ -324,15 +365,14 @@ ws.onmessage = e => {
     window.dispatchEvent(new CustomEvent("room-error", { detail: { green: data.green, red: data.red } }));
   }
 
-  if (data.type === "gameStarted") {
+  if (data.type === "gameStarted") beginGame();
 
-    menu.style.display = "none";
-    S.inGame = true;
-    // Desmonta cualquier overlay de menú React (p. ej. FlySolo) al entrar en juego.
-    window.dispatchEvent(new CustomEvent("menu-screen", { detail: "game" }));
-    S.deadIds = new Set();
-    startMusic();
+  if (data.type === "zone") enterZone(data);
 
+  // Mineral restante de un asteroide (los asteroides solo viajan enteros en "zone")
+  if (data.type === "ore") {
+    const ast = S.online && S.asteroids.find(a => a.id === data.id);
+    if (ast) ast.oreLeft = data.left;
   }
 
   if (data.type === "chat") {
@@ -373,6 +413,7 @@ ws.onmessage = e => {
     if (S.uiState !== "inRoom") return;
 
     const incoming = data.players || {};
+    if (S.online) setDocked(!!incoming[S.myId]?.docked);
 
     // Detect newly dead → explosion + shake
     Object.values(incoming).forEach(p => {
@@ -417,6 +458,7 @@ ws.onmessage = e => {
       bullets: data.bullets || [],
       missiles: data.missiles || [],
       flares: data.flare || [],
+      step: data.step || 1,      // ticks de servidor entre envíos
     });
 
     // Non-interpolated state: apply immediately
@@ -439,7 +481,7 @@ ws.onmessage = e => {
       }
     });
     S.prevPulseIds = seen;
-    S.asteroids = data.asteroids || [];
+    if (!S.online) S.asteroids = data.asteroids || [];
     S.world = data.world || S.world;
     if (data.mineMax) S.mineMax = data.mineMax;
     S.winner = data.winner;
@@ -492,7 +534,11 @@ const SHIP_LABELS = { interceptor: "INTERCEPTOR", fighter: "L.FIGHTER", bomber: 
 // Metadatos de nave que envía el servidor en el init. Se exponen a React
 // (getShips + evento "ships-init") para que las pantallas React (Vuela Solo,
 // y más adelante Lobby) rendericen sus tarjetas con los stats reales.
-function getShips() { return S.shipMeta; }
+// Las naves exclusivas del modo Online no se ofrecen en co-op ni práctica.
+function getShips() {
+  return S.shipMeta && Object.fromEntries(Object.entries(S.shipMeta).filter(([, s]) => !s.onlineOnly));
+}
+function getAllShips() { return S.shipMeta; }
 
 // Presets de mundo del servidor (WORLD_PRESETS) enviados en el init. Fuente única
 // de los tamaños de mapa: km (w/1000) y nº de asteroides. Evita que los labels
@@ -573,6 +619,7 @@ function renderPlayers() {
 // game.js (roomSend selectShip/boardShip/switchTeam, roomLeave).
 let _deadVisible = false;
 function setDeadPanelVisible(v) {
+  if (S.online) v = false;   // en el Online se reaparece solo, en la estación
   if (v === _deadVisible) return;
   _deadVisible = v;
   window.dispatchEvent(new CustomEvent("dead", { detail: v }));
@@ -647,6 +694,8 @@ export {
   // Menú principal
   getPlayerName, setPlayerName, menuPlayOnline, menuSolo, menuMain, getMenuScreen, SUPPORT_URL,
   isEverConnected,
+  // Modo Online (puente para React)
+  joinOnline, onlineSend, getOnline, getAllShips,
   // Datos de nave + práctica solo (puente para React)
   getShips, getWorldPresets, drawShipPreview, startSolo,
   // Lista de salas Co-op (puente para React)

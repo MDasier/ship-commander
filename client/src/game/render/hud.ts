@@ -5,6 +5,7 @@ import { ctx, canvas, getMe } from "./canvas";
 import { i18nt, getLang } from "../../i18n.js";
 import { playVoiceAlert } from "../../sounds.js";
 import { isSheltered, losBlocked } from "./sensors";
+import { drawOnlineRadar } from "./online";
 
 // HUD del modo oleadas: indicador de oleada/enemigos + banner central temporal.
 function drawWaveHud() {
@@ -168,6 +169,7 @@ function drawRadar() {
   ctx.stroke();
 
   const me = getMe();
+  drawOnlineRadar(x, y, size);
 
   Object.values(S.players).forEach(p => {
 
@@ -301,7 +303,7 @@ function updateTimer(secs) {
   // El HUD vive en React (montado solo en partida); búsqueda perezosa + guard.
   const timerEl = document.getElementById("timer");
   if (!timerEl) return;
-  if (secs == null) { timerEl.textContent = "--:--"; return; }
+  if (secs == null) { timerEl.textContent = S.online ? "" : "--:--"; return; }
   const m = Math.floor(secs / 60);
   const s = secs % 60;
   timerEl.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
@@ -426,7 +428,7 @@ function updateHUD(me) {
       .filter(p => !p.dead)
       .length;
 
-  document.getElementById("alive").textContent = i18nt("hud.alive", { n: alive });
+  document.getElementById("alive").textContent = S.online ? "" : i18nt("hud.alive", { n: alive });
 
   // Objetivo fijado: etiqueta centrada justo encima del radar (centro-abajo).
   // Antes iba anclada arriba-izquierda (40,220) y se solapaba con la telemetría

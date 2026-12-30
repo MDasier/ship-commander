@@ -13,6 +13,7 @@
 import { S } from "./state";
 import { ws } from "./net";
 import { PING_COOLDOWN_MS, CFG_RESPAWN_DELAY } from "./constants";
+import { isMiner, setMining } from "./actions";
 import {
   initAudio, playMissileSound, playAlertSound,
   playPingSound, playBeamReadySound, playAbilityReadySound,
@@ -76,6 +77,7 @@ export function installInput(deps: InputDeps) {
     const me = getMe();
     if (!me || me.dead) return;
     if (e.button === 0) {
+      if (isMiner()) { initAudio(); S.miningHeld = false; setMining(true); return; }
       if (isCapitalPilot()) { startBeamCharge(); return; }
       stopAutoFire();
       S.mouseLeftHeld = true;
@@ -87,14 +89,14 @@ export function installInput(deps: InputDeps) {
   });
 
   canvas.addEventListener("mouseup", e => {
-    if (e.button === 0) { releaseBeamCharge(); stopAutoFire(); }
+    if (e.button === 0) { releaseBeamCharge(); stopAutoFire(); setMining(false); }
   });
 
   // El ratón sale del canvas: cancelar la carga (no disparar) para no soltar el rayo sin querer
-  canvas.addEventListener("mouseleave", () => { releaseBeamCharge(true); stopAutoFire(); });
+  canvas.addEventListener("mouseleave", () => { releaseBeamCharge(true); stopAutoFire(); setMining(false); });
 
   // Perder el foco de la ventana (alt-tab, clic fuera): cancelar la carga del rayo
-  addEventListener("blur", () => { releaseBeamCharge(true); stopAutoFire(); });
+  addEventListener("blur", () => { releaseBeamCharge(true); stopAutoFire(); setMining(false); });
 
   // ── Teclado ──
   addEventListener("keydown", e => {
@@ -183,6 +185,11 @@ export function installInput(deps: InputDeps) {
       } else {
         ws.send(JSON.stringify({ type: "flare" }));
       }
+    }
+
+    // Modo Online: atracar / saltar; dentro del hangar, despegar
+    if (S.online && bindings.interact && key === bindings.interact && !e.repeat) {
+      ws.send(JSON.stringify({ type: "online", action: S.docked ? "undock" : "interact" }));
     }
 
     // Habilidad especial (EMP del Disruptor / mina del Interceptor)

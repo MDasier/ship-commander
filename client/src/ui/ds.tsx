@@ -8,6 +8,12 @@ import { getShips, getWorldPresets, drawShipPreview } from "../game";
 
 // ── Iconos (viewBox 24, trazo currentColor) ──────────────────
 const ICON_PATHS: Record<string, ReactNode> = {
+  online: (
+    <>
+      <circle cx="12" cy="12" r="6" />
+      <path d="M17.2 9c3.3.6 5.5 1.7 4.7 3.2-1 2-6.6 3.4-11.9 3.1S1.3 13.2 2.1 11.7c.5-1 2.3-1.7 4.7-2.2" />
+    </>
+  ),
   coop: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

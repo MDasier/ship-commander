@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useI18n } from "../hooks/useI18n";
-import { bindingText, onBindingsChange } from "../game";
+import { bindingText, getOnline, onBindingsChange } from "../game";
 
 // HUD en partida migrado a React (Fase 2). Caso especial: se actualiza a 60 fps.
 // React renderiza solo la ESTRUCTURA con los MISMOS id que game.js rellena cada
@@ -33,6 +33,7 @@ const ACTION_LEGEND: { action: string; label: string }[] = [
   { action: "scan", label: "hud.legScan" },
   { action: "inertiaDamp", label: "hud.legInertia" },
 ];
+const ONLINE_LEGEND = [{ action: "interact", label: "online.legInteract" }];
 const FIXED_LEGEND: { cap: string; label: string }[] = [
   { cap: "Tab", label: "controls.fxScore" },
   { cap: "F1", label: "controls.fxMobi" },
@@ -57,7 +58,7 @@ function ControlLegend() {
     <div className="absolute bottom-6 right-6 flex flex-col items-end gap-1.5 text-right">
       <span className="gs-eyebrow text-gs-grey-3">{t("hud.legend")}</span>
       <div className="flex flex-col items-end gap-1">
-        {ACTION_LEGEND.map((r) => (
+        {(getOnline() ? [...ONLINE_LEGEND, ...ACTION_LEGEND] : ACTION_LEGEND).map((r) => (
           <div key={r.action} className="flex items-center gap-2 text-[12px]">
             <span className="text-gs-grey-2">{t(r.label)}</span>
             <Cap>{bindingText(r.action)}</Cap>
@@ -106,7 +107,7 @@ export default function Hud() {
       </div>
 
       {/* Vivos + pistas (arriba-derecha) */}
-      <div className="absolute right-7 top-5 text-right">
+      <div className={`absolute right-7 text-right ${getOnline() ? "top-9" : "top-5"}`}>
         <div id="alive" className="gs-hud-mono mb-1.5 text-[15px] text-gs-rule" />
         <div id="hudControls" className="font-mono text-[12px] text-gs-grey-3">
           {t("hud.controlsLine")}

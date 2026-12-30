@@ -3,6 +3,7 @@
 import { S } from "../state";
 import { canvas, ctx, getMe, worldToScreen } from "./canvas";
 import { seededRand } from "../math";
+import { drawOreVeins } from "./online";
 
 // Limpia la caché de formas de asteroide (la llama game.ts al resetear la sala).
 export function clearAsteroidCache() { asteroidCache.clear(); }
@@ -354,9 +355,11 @@ const ASTEROID_PALETTES = [
 ];
 
 function drawOneAsteroid(a, camX, camY) {
+  const pos = worldToScreen(a.x, a.y, camX, camY);
+  const out = a.r + 30;
+  if (pos.x < -out || pos.y < -out || pos.x > canvas.width + out || pos.y > canvas.height + out) return;
   const { pts, colorIdx } = getAsteroidProps(a);
   const pal = ASTEROID_PALETTES[colorIdx];
-  const pos = worldToScreen(a.x, a.y, camX, camY);
   const isAbove = a.z === 1;
   const isBelow = a.z === -1;
 
@@ -398,6 +401,7 @@ function drawOneAsteroid(a, camX, camY) {
   ctx.strokeStyle = isBelow ? '#1c1c1c' : isAbove ? '#585858' : pal.stroke;
   ctx.lineWidth = isAbove ? 1.2 : isBelow ? 0.5 : 0.8;
   ctx.stroke();
+  drawOreVeins(a);
 
   ctx.restore();
 }

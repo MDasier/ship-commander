@@ -17,6 +17,7 @@ import { drawWorldBounds, drawGrid, drawpingEffect, drawAsteroids, clearAsteroid
 import { drawShip, drawVelocityVector, drawBullets, drawBeams, drawEmpPulses, drawMines, drawMissiles, drawFlares } from "./entities";
 import { drawWaveHud, drawMineTimers, updateUI, drawRadar, drawWarningOverlay, updateTimer, updateHUD } from "./hud";
 import { isSheltered, losBlocked } from "./sensors";
+import { drawZoneStructures, drawMining, drawOnlineHud } from "./online";
 
 // Re-export para que game.ts mantenga sus imports actuales.
 export { clearAsteroidCache, updateUI, updateTimer };
@@ -96,7 +97,8 @@ function applyInterpolatedState() {
   // projTicks suele ser negativo (retropola s1 hacia atrás); la extrapolación lineal
   // funciona igual con ticks negativos.
   const snapInterval = s1.time - s0.time;
-  const projTicks = snapInterval > 0 ? (renderTime - s1.time) / snapInterval : 0;
+  // `step`: ticks de simulación por envío (1 en partidas, 2 en el modo Online).
+  const projTicks = snapInterval > 0 ? ((renderTime - s1.time) / snapInterval) * (s1.step || 1) : 0;
   S.bullets = extrapolateArr(s1.bullets, projTicks);
   S.missiles = extrapolateArr(s1.missiles, projTicks);
   S.flares = s1.flares;
@@ -127,7 +129,7 @@ function loop() {
 
   // ── Camera: spectator or normal
   let camX, camY;
-  if (me && me.dead) {
+  if (me && me.dead && !S.online) {
     let spec = S.specTargetId ? S.players[S.specTargetId] : null;
     if (!spec || spec.dead) {
       const living = Object.values(S.players).filter(p => !p.dead && p.id !== S.myId);
@@ -155,7 +157,7 @@ function loop() {
 
   // ── Thrust particles for local player (no para artilleros)
   const bindings = getBindings();
-  if (me && !me.dead && !me.pilotingFor && bindings.thrust && keys[bindings.thrust]) {
+  if (me && !me.dead && !me.docked && !me.pilotingFor && bindings.thrust && keys[bindings.thrust]) {
     spawnThrustParticle(me.x, me.y, me.angle);
   }
 
@@ -187,11 +189,13 @@ function loop() {
   drawGrid(camX, camY);
   drawAsteroids(camX, camY, false); // z=0 y z=-1 (debajo de las naves)
 
+  drawZoneStructures(camX, camY);   // estación y puertas (modo Online)
   drawMines(camX, camY);            // minas bajo las naves (solo equipo propio)
 
   Object.values(S.players).forEach(p => drawVelocityVector(p, camX, camY));
   Object.values(S.players).forEach(p => drawShip(p, camX, camY));
 
+  drawMining(camX, camY);
   drawParticles(ctx, camX, camY);
   drawBullets(camX, camY);
   drawBeams(camX, camY);
@@ -206,6 +210,7 @@ function loop() {
   drawRadar();
   drawMineTimers();
   drawWaveHud();
+  drawOnlineHud(camX, camY);
 
   if (me) {
     updateHUD(me);

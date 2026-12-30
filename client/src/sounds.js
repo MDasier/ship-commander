@@ -868,11 +868,30 @@ function setMuted(on) {
 
 function isMuted() { return muted; }
 
+// Zumbido continuo del láser de minado. level 0 = apagado; sube de tono con el calor.
+let miningOsc = null, miningGain = null;
+function setMiningSound(level) {
+  if (!audioCtx || (!miningOsc && level <= 0)) return;
+  if (!miningOsc) {
+    miningOsc = audioCtx.createOscillator();
+    miningOsc.type = "sawtooth";
+    miningGain = audioCtx.createGain();
+    miningGain.gain.value = 0;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 700;
+    miningOsc.connect(filter).connect(miningGain).connect(sfxGain);
+    miningOsc.start();
+  }
+  miningGain.gain.setTargetAtTime(level > 0 ? 0.05 + level * 0.05 : 0, audioCtx.currentTime, 0.05);
+  if (level > 0) miningOsc.frequency.setTargetAtTime(60 + level * 130, audioCtx.currentTime, 0.08);
+}
+
 // ── Superficie pública del módulo (consumida por game.js como ES module) ──
 export {
   initAudio, startMusic, stopMusic, setMusicTrack, setMusicVolume, setEffectsVolume,
   setMuted, isMuted, setMissileWarning, resetAudio,
   playShootSound, playBeamReadySound, playAbilityReadySound, playEmpSound,
   playBeamFireSound, playExplosionSound, playMissileSound, playVictorySound,
-  playSelfDestructBeep, playAlertSound, playVoiceAlert, playPingSound,
+  setMiningSound, playSelfDestructBeep, playAlertSound, playVoiceAlert, playPingSound,
 };

@@ -57,6 +57,12 @@ export const S = {
   waveBannerSig: null as string | null,
   waveBannerShownAt: 0,
 
+  // ── Modo Online (null fuera de él) ──
+  online: null as any,           // { zone, catalog } del último mensaje "zone"
+  docked: false,
+  miningHeld: false,
+  zoneAt: 0,                     // performance.now() al entrar en la zona (rótulo/destello)
+
   // ── Objetivo / radar / sensores ──
   targetId: null as string | null,
   scanUntil: 0,

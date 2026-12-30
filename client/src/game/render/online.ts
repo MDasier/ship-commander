@@ -1,0 +1,375 @@
+// @ts-nocheck
+// ── Render del modo Online: estación, puertas, láser de minado y su HUD ──
+// Solo dibuja: posiciones, calor y carga llegan del servidor (server/online/).
+import { S } from "../state";
+import { canvas, ctx, getMe, worldToScreen } from "./canvas";
+import { bindingText } from "../controls";
+import { i18nt } from "../../i18n.js";
+import { spawnOreSpark } from "../../particles.js";
+import { setMiningSound } from "../../sounds.js";
+
+export const ORE_COLORS = { ferrite: "#e08a4a", cobalt: "#5aa2ff", heliox: "#ffe066" };
+const FONT = "'Courier New', monospace";
+const TAU = Math.PI * 2;
+
+const offscreen = (pos, r) =>
+  pos.x < -r || pos.y < -r || pos.x > canvas.width + r || pos.y > canvas.height + r;
+
+// ── Estación y puertas (debajo de las naves) ─────────────────
+export function drawZoneStructures(camX, camY) {
+  if (!S.online) return;
+  const { station, gates } = S.online.zone;
+  if (station) drawStation(worldToScreen(station.x, station.y, camX, camY));
+  gates.forEach(g => drawGate(worldToScreen(g.x, g.y, camX, camY)));
+}
+
+function drawStation(pos) {
+  if (offscreen(pos, 340)) return;
+  const now = performance.now();
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+
+  // Alcance de atraque
+  ctx.strokeStyle = "rgba(255,198,25,0.16)";
+  ctx.setLineDash([6, 14]);
+  ctx.beginPath(); ctx.arc(0, 0, S.online.catalog.dockRange, 0, TAU); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Anillo habitable giratorio
+  ctx.save();
+  ctx.rotate(now / 22000);
+  ctx.lineWidth = 26; ctx.strokeStyle = "#1c2230";
+  ctx.beginPath(); ctx.arc(0, 0, 150, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = "#46526b";
+  for (const r of [137, 163]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke(); }
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((i / 6) * TAU);
+    ctx.fillStyle = "#232b3b"; ctx.fillRect(48, -7, 90, 14);
+    ctx.strokeStyle = "#3d485e"; ctx.strokeRect(48, -7, 90, 14);
+    ctx.fillStyle = "#2c3547"; ctx.fillRect(134, -24, 32, 48);
+    ctx.strokeRect(134, -24, 32, 48);
+    // Ventanas
+    for (let w = -16; w <= 16; w += 8) {
+      ctx.fillStyle = (i * 7 + w) % 3 === 0 ? "#ffd977" : "#ffc61955";
+      ctx.fillRect(148, w - 1.5, 5, 3);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Núcleo
+  const g = ctx.createRadialGradient(-14, -16, 4, 0, 0, 56);
+  g.addColorStop(0, "#6b7a96"); g.addColorStop(0.55, "#2f394c"); g.addColorStop(1, "#141925");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 54, 0, TAU); ctx.fill();
+  ctx.strokeStyle = "#5b6a86"; ctx.lineWidth = 2; ctx.stroke();
+  const glow = 0.55 + 0.45 * Math.sin(now / 600);
+  ctx.strokeStyle = `rgba(255,198,25,${0.35 + 0.4 * glow})`;
+  ctx.beginPath(); ctx.arc(0, 0, 32, 0, TAU); ctx.stroke();
+
+  // Balizas
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU + Math.PI / 4;
+    const on = Math.floor(now / 400) % 4 === i;
+    ctx.fillStyle = on ? "#7dffb0" : "#1d5a3a";
+    ctx.beginPath(); ctx.arc(Math.cos(a) * 190, Math.sin(a) * 190, on ? 5 : 3, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGate(pos) {
+  if (offscreen(pos, 200)) return;
+  const now = performance.now();
+  const me = getMe();
+  const charge = me?.jumpTicks ? 1 - me.jumpTicks / S.online.catalog.jumpTicks : 0;
+  ctx.save();
+  ctx.translate(pos.x, pos.y);
+
+  const g = ctx.createRadialGradient(0, 0, 10, 0, 0, 118);
+  g.addColorStop(0, `rgba(190,225,255,${0.35 + charge * 0.6})`);
+  g.addColorStop(0.5, `rgba(70,130,255,${0.22 + charge * 0.4})`);
+  g.addColorStop(1, "rgba(40,60,200,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, 118, 0, TAU); ctx.fill();
+
+  // Espiral de energía
+  ctx.strokeStyle = `rgba(150,200,255,${0.3 + charge * 0.6})`;
+  ctx.lineWidth = 2;
+  for (let k = 0; k < 3; k++) {
+    ctx.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const f = i / 28;
+      const a = (k / 3) * TAU + f * 3.4 - now / (900 - charge * 650);
+      ctx.lineTo(Math.cos(a) * 104 * f, Math.sin(a) * 104 * f);
+    }
+    ctx.stroke();
+  }
+
+  // Aro exterior
+  ctx.rotate(now / 9000);
+  ctx.lineWidth = 14; ctx.strokeStyle = "#222b3d";
+  ctx.beginPath(); ctx.arc(0, 0, 120, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = "#6fa8ff";
+  for (let i = 0; i < 8; i++) {
+    ctx.beginPath(); ctx.arc(0, 0, 120, (i / 8) * TAU, (i / 8) * TAU + 0.35); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── Vetas de mineral sobre un asteroide (contexto ya trasladado a su centro) ──
+export function drawOreVeins(ast) {
+  if (!ast.ore || !(ast.oreLeft > 0)) return;
+  const color = ORE_COLORS[ast.ore] || "#fff";
+  const rich = ast.oreLeft / ast.oreMax;
+  const n = Math.max(2, Math.ceil(9 * rich));
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  for (let i = 0; i < n; i++) {
+    // Posición estable por asteroide: ángulo áureo + su id
+    const a = i * 2.399 + ast.id;
+    const d = ast.r * 0.5 * Math.sqrt((i + 0.5) / 9);
+    const s = 3 + ((ast.id * 7 + i * 5) % 5);
+    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(performance.now() / 700 + i + ast.id);
+    ctx.save();
+    ctx.translate(Math.cos(a) * d, Math.sin(a) * d);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(s * 1.5, 0); ctx.lineTo(0, s * 0.7); ctx.lineTo(-s, 0); ctx.lineTo(0, -s * 0.7);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ── Láser de minado (de cualquier piloto) + fragmentos hacia la bodega ──
+const chunks = [];
+let lastCargo = 0;
+
+const cargoUsed = me => Object.values(me?.online?.cargo ?? {}).reduce((s, n) => s + n, 0);
+
+function targetOre(x, y) {
+  const a = S.asteroids.find(o => o.z === 0 && Math.hypot(o.x - x, o.y - y) < o.r + 6);
+  return a && a.oreLeft > 0 ? ORE_COLORS[a.ore] : null;
+}
+
+export function drawMining(camX, camY) {
+  if (!S.online) return;
+  const now = performance.now();
+  const me = getMe();
+
+  for (const p of Object.values(S.players)) {
+    if (!p.mineBeam || p.dead) continue;
+    const heat = p.id === S.myId ? (p.mineHeat ?? 0) : 0.5;
+    const from = worldToScreen(p.x + Math.cos(p.angle) * 34, p.y + Math.sin(p.angle) * 34, camX, camY);
+    const to = worldToScreen(p.mineBeam.x, p.mineBeam.y, camX, camY);
+    const hot = `255,${Math.round(190 - heat * 130)},${Math.round(90 - heat * 60)}`;
+    const flick = 0.75 + 0.25 * Math.sin(now / 28);
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalCompositeOperation = "lighter";
+    for (const [w, a] of [[13 + heat * 9, 0.14], [6 + heat * 3, 0.4], [2, 1]]) {
+      ctx.strokeStyle = w === 2 ? `rgba(255,245,220,${flick})` : `rgba(${hot},${a * flick})`;
+      ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+    }
+    if (p.mineBeam.hit) {
+      const R = 16 + heat * 16 + 4 * Math.sin(now / 40);
+      const g = ctx.createRadialGradient(to.x, to.y, 0, to.x, to.y, R);
+      g.addColorStop(0, "rgba(255,255,255,0.95)");
+      g.addColorStop(0.35, `rgba(${hot},0.7)`);
+      g.addColorStop(1, `rgba(${hot},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(to.x, to.y, R, 0, TAU); ctx.fill();
+      if (Math.random() < 0.7) {
+        spawnOreSpark(p.mineBeam.x, p.mineBeam.y, p.angle + Math.PI, targetOre(p.mineBeam.x, p.mineBeam.y) || "#8a8f99");
+      }
+    }
+    ctx.restore();
+  }
+
+  // Cada unidad extraída es un fragmento que viaja del impacto a la nave
+  const used = cargoUsed(me);
+  if (me?.mineBeam?.hit && used > lastCargo) {
+    chunks.push({ x: me.mineBeam.x, y: me.mineBeam.y, t0: now, color: targetOre(me.mineBeam.x, me.mineBeam.y) || "#ffc619" });
+  }
+  lastCargo = used;
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    const c = chunks[i], f = (now - c.t0) / 450;
+    if (f >= 1 || !me) { chunks.splice(i, 1); continue; }
+    const e = f * f;
+    const pos = worldToScreen(c.x + (me.x - c.x) * e, c.y + (me.y - c.y) * e, camX, camY);
+    ctx.save();
+    ctx.translate(pos.x, pos.y); ctx.rotate(now / 120);
+    ctx.fillStyle = c.color; ctx.shadowColor = c.color; ctx.shadowBlur = 12;
+    ctx.fillRect(-4, -4, 8, 8);
+    ctx.restore();
+  }
+
+  setMiningSound(me?.mineBeam && !me.dead ? (me.mineBeam.hit ? 0.3 + (me.mineHeat ?? 0) * 0.7 : 0.15) : 0);
+}
+
+// ── HUD ──────────────────────────────────────────────────────
+
+function text(str, x, y, color, font = `14px ${FONT}`, align = "center") {
+  ctx.textAlign = align; ctx.font = font; ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+
+// Flecha en el borde de la pantalla hacia un punto lejano, con su distancia.
+function drawWaypoint(target, label, color, me, camX, camY) {
+  const pos = worldToScreen(target.x, target.y, camX, camY);
+  // Margen lateral amplio: a los lados están la telemetría y la leyenda de controles
+  const mx = Math.min(230, canvas.width * 0.18), m = 90;
+  if (pos.x > 0 && pos.x < canvas.width && pos.y > 0 && pos.y < canvas.height) return;
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const a = Math.atan2(pos.y - cy, pos.x - cx);
+  const k = Math.min((cx - mx) / Math.abs(Math.cos(a) || 1e-6), (cy - m) / Math.abs(Math.sin(a) || 1e-6));
+  const x = cx + Math.cos(a) * k, y = cy + Math.sin(a) * k;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(a);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-7, 8); ctx.lineTo(-3, 0); ctx.lineTo(-7, -8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  const km = (Math.hypot(target.x - me.x, target.y - me.y) / 1000).toFixed(1);
+  text(`${label} ${km} km`, Math.max(100, Math.min(canvas.width - 100, x)), y + (y > cy ? -16 : 28), color, `13px ${FONT}`);
+}
+
+// Medidor de calor junto a la nave, con la franja óptima marcada.
+function drawHeatGauge(me) {
+  const heat = Math.min(1, me.mineHeat ?? 0);
+  if (heat <= 0.01 && !me.mineBeam && !me.mineLock) return;
+  const [lo, hi] = S.online.catalog.sweet;
+  const h = 130, w = 12, x = canvas.width / 2 + 74, top = canvas.height / 2 - h / 2;
+  const inSweet = heat >= lo && heat <= hi;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x - 3, top - 3, w + 6, h + 6);
+  ctx.fillStyle = "rgba(255,60,60,0.28)"; ctx.fillRect(x, top, w, h * (1 - hi));
+  ctx.fillStyle = "rgba(41,204,122,0.38)"; ctx.fillRect(x, top + h * (1 - hi), w, h * (hi - lo));
+  ctx.fillStyle = heat > hi ? "#ff4455" : inSweet ? "#29cc7a" : "#ffb347";
+  ctx.fillRect(x + 3, top + h * (1 - heat), w - 6, h * heat);
+  ctx.fillStyle = "#fff"; ctx.fillRect(x - 5, top + h * (1 - heat) - 1, w + 10, 2);
+  ctx.restore();
+  const label = me.mineLock ? "online.locked" : heat > hi ? "online.danger" : inSweet ? "online.sweet" : null;
+  if (label) text(i18nt(label), x + 24, top + h * (1 - heat) + 5, me.mineLock || heat > hi ? "#ff6a64" : "#29cc7a", `bold 14px ${FONT}`, "left");
+}
+
+function drawCargo(me) {
+  if (!me.cargoMax) return;
+  const used = cargoUsed(me), w = 220, x = canvas.width / 2 - w / 2, y = canvas.height - 62;
+  ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(x - 2, y - 2, w + 4, 14);
+  let cx = x;
+  for (const [ore, n] of Object.entries(me.online.cargo)) {
+    const seg = (n / me.cargoMax) * w;
+    ctx.fillStyle = ORE_COLORS[ore] || "#fff"; ctx.fillRect(cx, y, seg, 10);
+    cx += seg;
+  }
+  text(`${i18nt("online.cargo")} ${used}/${me.cargoMax}`, canvas.width / 2, y + 28, used >= me.cargoMax ? "#ffc619" : "#b9bbbe");
+}
+
+export function drawOnlineHud(camX, camY) {
+  if (!S.online) return;
+  const me = getMe();
+  const { zone, catalog } = S.online;
+  const cx = canvas.width / 2;
+  ctx.save();
+
+  drawJumpEffects(me);
+  if (!me) { ctx.restore(); return; }
+
+  text(i18nt(`zone.${zone.id}`).toUpperCase(), cx, 36, "#d9d9d9", `bold 18px ${FONT}`);
+  text(i18nt(zone.safe ? "online.safe" : "online.lawless"), cx, 56, zone.safe ? "#29cc7a" : "#ff5a5a", `13px ${FONT}`);
+  text(`${(me.online?.credits ?? 0).toLocaleString()} cr`, canvas.width - 28, 36, "#ffc619", `bold 18px ${FONT}`, "right");
+
+  if (me.dead) {
+    text(i18nt("online.destroyed"), cx, canvas.height / 2 - 20, "#ff5a5a", `bold 40px ${FONT}`);
+    text(i18nt("online.towing"), cx, canvas.height / 2 + 16, "#d9d9d9", `16px ${FONT}`);
+    ctx.restore();
+    return;
+  }
+
+  if (!me.docked) {
+    if (zone.station) drawWaypoint(zone.station, i18nt("online.station"), "#ffc619", me, camX, camY);
+    zone.gates.forEach(g => drawWaypoint(g, i18nt(`zone.${g.to}`), "#6fa8ff", me, camX, camY));
+
+    const key = bindingText("interact");
+    const dist = o => Math.hypot(o.x - me.x, o.y - me.y);
+    const gate = zone.gates.find(g => dist(g) < catalog.gateRange);
+    let prompt = null;
+    if (me.jumpTicks) prompt = i18nt("online.jumping");
+    else if (zone.station && dist(zone.station) < catalog.dockRange) prompt = `[${key}] ${i18nt("online.dock")}`;
+    else if (gate) prompt = `[${key}] ${i18nt("online.jumpTo", { zone: i18nt(`zone.${gate.to}`) })}`;
+    if (prompt) {
+      const y = canvas.height / 2 + 120;
+      ctx.font = `bold 18px ${FONT}`;
+      const w = ctx.measureText(prompt).width + 36;
+      ctx.fillStyle = "rgba(10,8,18,0.88)"; ctx.fillRect(cx - w / 2, y - 25, w, 38);
+      ctx.strokeStyle = "rgba(255,198,25,0.5)"; ctx.lineWidth = 1; ctx.strokeRect(cx - w / 2, y - 25, w, 38);
+      text(prompt, cx, y, "#ffc619", `bold 18px ${FONT}`);
+    }
+
+    drawHeatGauge(me);
+    drawCargo(me);
+  }
+  ctx.restore();
+}
+
+// Estelas mientras carga el salto; destello y rótulo de la zona al llegar.
+function drawJumpEffects(me) {
+  const now = performance.now();
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  if (me?.jumpTicks) {
+    const f = 1 - me.jumpTicks / S.online.catalog.jumpTicks;
+    const R = Math.hypot(cx, cy);
+    ctx.save();
+    ctx.strokeStyle = `rgba(150,200,255,${0.15 + f * 0.6})`;
+    ctx.lineWidth = 1 + f * 2;
+    ctx.beginPath();
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.399;
+      const r = 120 + ((i * 97 + now * (0.4 + f * 2.2)) % R);
+      const len = 10 + f * f * 260;
+      ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      ctx.lineTo(cx + Math.cos(a) * (r + len), cy + Math.sin(a) * (r + len));
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  const t = now - S.zoneAt;
+  if (t < 600) {
+    ctx.fillStyle = `rgba(205,228,255,${0.9 * (1 - t / 600)})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (t < 3200 && !me?.docked) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t / 400, (3200 - t) / 700);
+    text(i18nt(`zone.${S.online.zone.id}`).toUpperCase(), cx, canvas.height * 0.28, "#fff", `bold 44px ${FONT}`);
+    text(i18nt(`zone.${S.online.zone.id}.sub`), cx, canvas.height * 0.28 + 30, "#b9bbbe", `16px ${FONT}`);
+    ctx.restore();
+  }
+}
+
+// Estación, puertas y rocas en el radar.
+export function drawOnlineRadar(x, y, size) {
+  if (!S.online) return;
+  const at = o => [x + (o.x / S.world.width - 0.5) * size, y + (o.y / S.world.height - 0.5) * size];
+  for (const a of S.asteroids) {
+    if (a.z !== 0) continue;
+    const [px, py] = at(a);
+    ctx.fillStyle = a.oreLeft > 0 ? ORE_COLORS[a.ore] + "aa" : "#555";
+    ctx.fillRect(px - 0.75, py - 0.75, 1.5, 1.5);
+  }
+  if (S.online.zone.station) {
+    const [px, py] = at(S.online.zone.station);
+    ctx.strokeStyle = "#ffc619"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(px - 3, py - 3, 6, 6);
+  }
+  S.online.zone.gates.forEach(g => {
+    const [px, py] = at(g);
+    ctx.strokeStyle = "#6fa8ff"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(px, py, 3.5, 0, TAU); ctx.stroke();
+  });
+}

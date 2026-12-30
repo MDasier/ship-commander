@@ -15,6 +15,7 @@ const DEFAULT_BINDINGS = {
   scan: "c",
   inertiaDamp: "z",
   brake: " ",
+  interact: "e",
 };
 
 const BINDING_LABELS = {
@@ -29,6 +30,7 @@ const BINDING_LABELS = {
   scan: "Escaneo radar",
   inertiaDamp: "Toggle inercia",
   brake: "Brake",
+  interact: "Atracar / saltar (Online)",
 };
 
 // Teclas que no se pueden asignar (fijas)
