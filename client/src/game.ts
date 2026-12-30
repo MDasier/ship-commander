@@ -139,7 +139,7 @@ function resetClientState() {
   cancelSd();
   hideDeadPanel();
   S.soloMode = false; S.waveMode = false; S.waveNum = 0; S.enemiesLeft = 0; S.waveBanner = null; S.teamLives = null;
-  S.online = null; S.miningHeld = false; S.world = { width: 10000, height: 10000 };
+  S.online = null; S.profile = null; S.miningHeld = false; S.world = { width: 10000, height: 10000 };
   setDocked(false);
 }
 
@@ -370,6 +370,9 @@ ws.onmessage = e => {
 
   if (data.type === "zone") enterZone(data);
 
+  // Progreso del piloto y datos de la estación: llegan aparte y solo cuando cambian
+  if (data.type === "profile") S.profile = data;
+
   // Mineral restante de un asteroide (los asteroides solo viajan enteros en "zone")
   if (data.type === "ore") {
     const ast = S.online && S.asteroids.find(a => a.id === data.id);
@@ -383,7 +386,7 @@ ws.onmessage = e => {
 
   // Aviso puntual dirigido a este jugador (toast en React). data.key es i18n.
   if (data.type === "notice") {
-    window.dispatchEvent(new CustomEvent("game-notice", { detail: data.key }));
+    window.dispatchEvent(new CustomEvent("game-notice", { detail: { key: data.key, vars: data.vars } }));
   }
 
   if (data.type === "roomRestarted") {
@@ -414,7 +417,11 @@ ws.onmessage = e => {
     if (S.uiState !== "inRoom") return;
 
     const incoming = data.players || {};
-    if (S.online) setDocked(!!incoming[S.myId]?.docked);
+    if (S.online) {
+      const mine = incoming[S.myId];
+      if (mine && S.profile) { mine.online = S.profile.online; mine.station = S.profile.station; }
+      setDocked(!!mine?.docked);
+    }
 
     // Detect newly dead → explosion + shake
     Object.values(incoming).forEach(p => {

@@ -5,7 +5,7 @@
 
 const CFG = require("../config");
 const { clients } = require("../state.ts") as { clients: Map<string, any> };
-const { stationInfo } = require("./crew.ts");
+const { stationInfo } = require("./station.ts");
 
 const PUBLIC_FIELDS = [
   "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
@@ -17,7 +17,7 @@ const PUBLIC_FIELDS = [
 
 const OWN_FIELDS = [
   "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
-  "empCooldown", "mineCooldown", "online", "cargoMax", "mineHeat", "mineLock",
+  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineLock",
 ] as const;
 
 const round = (v: unknown): unknown =>
@@ -48,7 +48,13 @@ function sendSnapshots(room: Room, step: number): void {
     const players: Record<string, unknown> = {};
     for (const p of near(all)) if (!p.docked || p === me) players[p.id] = pick(p, PUBLIC_FIELDS);
     players[me.id] = pick(me, OWN_FIELDS, pick(me, PUBLIC_FIELDS));
-    if (me.docked) (players[me.id] as any).station = stationInfo(me, room);
+
+    // El perfil (misiones, reputación, bodega…) solo viaja cuando cambia
+    const profile = JSON.stringify({ type: "profile", online: me.online, station: me.docked ? stationInfo(me, room) : null });
+    if (profile !== me.profileSent) {
+      me.profileSent = profile;
+      ws.send(profile);
+    }
 
     ws.send(JSON.stringify({
       type: "state",

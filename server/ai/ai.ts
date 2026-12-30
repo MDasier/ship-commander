@@ -235,7 +235,10 @@ function botPatrolFormation(bot: Player, room: Room, objective: Vec2): void {
 // Patrulla de un bot sin escuadrón: waypoints aleatorios.
 function patrolAlone(bot: Player, room: Room): void {
   if (!bot.waypoint || Date.now() > (bot.waypointUntil ?? 0)) {
-    bot.waypoint = generatePatrolPoint(room);
+    // Con guarida fija, ronda a su alrededor
+    bot.waypoint = bot.home
+      ? { x: bot.home.x + (Math.random() - 0.5) * 1600, y: bot.home.y + (Math.random() - 0.5) * 1600 }
+      : generatePatrolPoint(room);
     bot.waypointUntil = Date.now() + 8000 + Math.random() * 4000;
   }
   botPatrolFormation(bot, room, bot.waypoint!);
@@ -257,12 +260,12 @@ function computeBotAI(bot: Player, room: Room): void {
 
   const target = room.players[bot.currentTargetId as string];
 
-  if (!target || target.dead || Math.random() < 0.008) {
+  if (!target || target.dead || target.docked || target.sheltered || Math.random() < 0.008) {
     let best = Infinity;
     let newT: Player | null = null;
 
     for (const q of Object.values(room.players)) {
-      if (q.dead || q.team === bot.team || q.pilotingFor || q.isBot) continue;
+      if (q.dead || q.team === bot.team || q.pilotingFor || q.isBot || q.docked || q.sheltered) continue;
       const d = Math.hypot(q.x - bot.x, q.y - bot.y);
       if (d < best) {
         best = d;

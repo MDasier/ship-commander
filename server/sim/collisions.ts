@@ -284,9 +284,9 @@ function stepMissiles(room: Room): void {
           m.x - p.x
         );
 
-        const dmg = m.torpedo
+        const dmg = (m.torpedo
           ? CFG.TORPEDO_DAMAGE
-          : CFG.MISSILE_DAMAGE;
+          : CFG.MISSILE_DAMAGE) * (attacker?.missileMult ?? 1);
 
         applyDamage(
           room,

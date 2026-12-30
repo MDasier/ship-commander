@@ -1,8 +1,11 @@
-// Progreso del piloto en el modo Online: créditos, naves, mejoras y bodega. De momento
-// vive en memoria, ligado a la conexión (la persistencia llega con las cuentas).
+// Progreso del piloto en el modo Online: créditos, naves, mejoras, bodega, reputación,
+// nivel y talentos. De momento vive en memoria, ligado a la conexión (la persistencia
+// llega con las cuentas).
 
 const CFG = require("../config");
 const { applyShipStats } = require("../entities/player.ts");
+const { notifyPlayer } = require("../net/broadcast.ts");
+const { FACTIONS, rankOf, TALENTS, MAX_LEVEL, xpToNext } = require("./catalog.ts");
 
 const STARTER_SHIPS = ["miner", "fighter"];
 
@@ -16,10 +19,61 @@ function ensureProfile(p: Player): OnlineProfile {
       upgrades: {},
       lost: {},
       cargo: {},
+      rep: Object.fromEntries(Object.keys(FACTIONS).map(f => [f, 0])),
+      level: 1,
+      xp: 0,
+      talents: {},
+      missions: [],
+      board: null,
     };
   }
   return p.online;
 }
+
+// ── Reputación, nivel y talentos ─────────────────────────────
+
+const rank = (p: Player, faction: string): number => rankOf(p.online?.rep[faction] ?? 0);
+
+// Ventaja acumulada con una facción (0.03 por rango, 0.10 en reparaciones…).
+const perk = (p: Player, faction: string): number => rank(p, faction) * FACTIONS[faction].perk;
+
+function addRep(p: Player, faction: string, amount: number): void {
+  const prof = ensureProfile(p);
+  const before = rank(p, faction);
+  prof.rep[faction] = Math.max(0, prof.rep[faction] + amount);
+  if (rank(p, faction) > before) notifyPlayer(p.id, "online.rankUp", { faction });
+}
+
+function addXp(p: Player, amount: number): void {
+  const prof = ensureProfile(p);
+  if (prof.level >= MAX_LEVEL) return;
+  prof.xp += Math.round(amount);
+  let up = false;
+  while (prof.level < MAX_LEVEL && prof.xp >= xpToNext(prof.level)) {
+    prof.xp -= xpToNext(prof.level);
+    prof.level++;
+    up = true;
+  }
+  if (up) notifyPlayer(p.id, "online.levelUp", { n: prof.level });
+}
+
+const talentRank = (p: Player, id: string): number => p.online?.talents[id] ?? 0;
+const talentBonus = (p: Player, id: string): number => talentRank(p, id) * TALENTS[id].step;
+
+const pointsInTree = (p: Player, tree: string): number =>
+  Object.keys(TALENTS).filter(id => TALENTS[id].tree === tree).reduce((s, id) => s + talentRank(p, id), 0);
+
+const freePoints = (p: Player): number =>
+  (p.online?.level ?? 1) - 1 - Object.values(p.online?.talents ?? {}).reduce((s, n) => s + n, 0);
+
+function learnTalent(p: Player, id: string): boolean {
+  const t = Object.hasOwn(TALENTS, id) ? TALENTS[id] : null;
+  if (!t || freePoints(p) <= 0 || talentRank(p, id) >= t.max || pointsInTree(p, t.tree) < t.gate) return false;
+  p.online!.talents[id] = talentRank(p, id) + 1;
+  return true;
+}
+
+// ── Nave ─────────────────────────────────────────────────────
 
 const upgradeLevel = (p: Player, id: string): number =>
   p.online?.upgrades[p.shipType]?.[id] ?? 0;
@@ -31,35 +85,66 @@ const cargoUsed = (p: Player): number =>
 const upgradeMult = (p: Player, id: string): number =>
   1 + upgradeLevel(p, id) * (CFG.ONLINE.UPGRADES[id]?.step ?? 0);
 
-// Stats base de la nave + mejoras del piloto. Deja la nave reparada y sin cooldowns.
+// Stats base de la nave + mejoras montadas + talentos. Deja la nave reparada.
 function applyOnlineStats(p: Player): void {
   applyShipStats(p);
   const ship = CFG.SHIP_TYPES[p.shipType];
-  p.maxShield  = Math.round((p.maxShield ?? 0) * upgradeMult(p, "shield"));
+  const t = (id: string): number => 1 + talentBonus(p, id);
+
+  p.maxHp      = Math.round(p.maxHp * t("plating"));
+  p.hp         = p.maxHp;
+  p.maxShield  = Math.round((p.maxShield ?? 0) * upgradeMult(p, "shield") * t("capacitor"));
   p.shield     = p.maxShield;
-  p.thrustVal  = (p.thrustVal ?? 0) * upgradeMult(p, "engine");
-  p.cargoMax   = Math.round((ship.cargo ?? 0) * upgradeMult(p, "cargo"));
-  p.mineRate   = CFG.ONLINE.MINING_RATE * upgradeMult(p, "laser");
+  p.shieldRegenPerTick = (p.shieldRegenPerTick ?? 0) * t("recharge");
+  p.thrustVal  = (p.thrustVal ?? 0) * upgradeMult(p, "engine") * t("afterburner");
+  p.maxSpeed   = (ship.onlineSpeed ?? CFG.ONLINE.MAX_SPEED) * t("afterburner");
+
+  p.damageMult   = t("gunnery");
+  p.missileMult  = t("payload");
+  p.bulletDamage = Math.round((p.bulletDamage ?? CFG.BULLET_DAMAGE) * p.damageMult);
+  p.missileCooldownBase = Math.round((p.missileCooldownBase ?? 0) * (1 - talentBonus(p, "loader")));
+  p.threatMult   = t("presence");
+  p.repairMult   = t("nanites");
+
+  p.cargoMax   = Math.round((ship.cargo ?? 0) * upgradeMult(p, "cargo") * t("hold"));
+  p.mineRate   = CFG.ONLINE.MINING_RATE * upgradeMult(p, "laser") * t("drill");
+  p.heatMult   = 1 - talentBonus(p, "coolant");
+
   p.fuel       = 100;
   p.missileCooldown = 0;
   p.bulletCooldown  = 0;
 }
 
-const upgradePrice = (id: string, level: number): number =>
-  Math.round(CFG.ONLINE.UPGRADES[id].price * Math.pow(2, level));
+// ── Precios ──────────────────────────────────────────────────
+
+const discount = (p: Player): number => 1 - perk(p, "drifters");
+
+const upgradePrice = (p: Player, id: string, level: number): number =>
+  Math.round(CFG.ONLINE.UPGRADES[id].price * Math.pow(2, level) * discount(p));
+
+const shipPrice = (p: Player, id: string): number =>
+  Math.round(CFG.ONLINE.SHIP_PRICES[id] * discount(p));
 
 // Coste de recuperar las mejoras perdidas de una nave: una fracción de lo que costaron.
-function recoverPrice(lost: Record<string, number> | undefined): number {
+function recoverPrice(p: Player, lost: Record<string, number> | undefined): number {
   let total = 0;
   for (const [id, levels] of Object.entries(lost ?? {})) {
-    for (let l = 0; l < levels; l++) total += upgradePrice(id, l);
+    for (let l = 0; l < levels; l++) total += upgradePrice(p, id, l);
   }
   return Math.round(total * CFG.ONLINE.RECOVER_FRACTION);
 }
 
 const repairPrice = (p: Player): number =>
-  Math.ceil(Math.max(0, p.maxHp - p.hp) * CFG.ONLINE.REPAIR_COST_PER_HP);
+  Math.ceil(Math.max(0, p.maxHp - p.hp) * CFG.ONLINE.REPAIR_COST_PER_HP * (1 - perk(p, "watch")));
+
+// Lo que paga una estación por unidad. Cada una valora distinto cada mineral.
+function sellPrice(p: Player, item: string, market: Record<string, number>): number {
+  const base = CFG.ONLINE.ORES[item]?.price ?? 0;
+  return Math.round(base * (market[item] ?? 1) * (1 + perk(p, "deepcore") + talentBonus(p, "haggler")));
+}
 
 module.exports = {
-  ensureProfile, applyOnlineStats, cargoUsed, upgradeLevel, upgradePrice, recoverPrice, repairPrice,
+  ensureProfile, applyOnlineStats, cargoUsed, upgradeLevel, rank, perk, addRep, addXp,
+  talentBonus, freePoints, learnTalent,
+  upgradePrice, shipPrice, recoverPrice, repairPrice, sellPrice,
 };

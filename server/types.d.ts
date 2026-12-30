@@ -34,6 +34,26 @@ interface ZoneGate {
   to: string;
 }
 
+// Encargo del tablón (server/online/missions.ts). Los campos opcionales dependen del tipo.
+interface Mission {
+  id: string;
+  type: string;
+  faction: string;
+  tier: number;
+  need: number;
+  have: number;
+  credits: number;
+  rep: number;
+  xp: number;
+  item?: string;       // mercancía a entregar
+  zone?: string;       // dónde ocurre
+  from?: string;       // transporte: estación de origen y destino
+  to?: string;
+  target?: string;     // nombre del objetivo
+  x?: number;
+  y?: number;
+}
+
 // Progreso del piloto en el modo Online (server/online/profile.ts).
 interface OnlineProfile {
   credits: number;
@@ -42,6 +62,12 @@ interface OnlineProfile {
   upgrades: Record<string, Record<string, number>>;   // nave → mejora → nivel
   lost: Record<string, Record<string, number>>;       // mejoras perdidas al morir, recuperables
   cargo: Record<string, number>;                      // mineral → unidades
+  rep: Record<string, number>;                        // facción → reputación
+  level: number;
+  xp: number;                                         // dentro del nivel actual
+  talents: Record<string, number>;
+  missions: Mission[];
+  board: { zone: string; at: number; offers: Mission[] } | null;
 }
 
 interface Asteroid {
@@ -234,6 +260,16 @@ interface Player {
   parkedHp?: number;           // casco de su propia nave mientras va en la de otro
   deathSettled?: boolean;      // ya se cobró esta muerte
   killedBy?: string | null;
+  sheltered?: boolean;         // junto a una estación: ni da ni recibe daño
+  profileSent?: string;        // último perfil enviado, para no repetirlo
+  maxSpeed?: number;
+  damageMult?: number;         // talentos (ver applyOnlineStats)
+  missileMult?: number;
+  threatMult?: number;
+  repairMult?: number;
+  heatMult?: number;
+  missionId?: string;          // bots: misión de la que es objetivo
+  home?: Vec2 | null;          // bots: centro de su patrulla
   bountyPaid?: boolean;        // piratas: recompensa ya entregada
   jumpTicks?: number;          // cuenta atrás del salto en curso
   cargoMax?: number;

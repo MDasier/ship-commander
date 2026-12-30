@@ -94,6 +94,8 @@ function applyShipStats(p: Player): void {
 // Aplica daño al escudo primero; el excedente va al HP.
 // hitAngle: ángulo (rad) desde la posición del objetivo hacia el origen del impacto (coord mundo).
 function applyDamage(room: Room, target: Player, dmg: number, attacker: Player | null, hitAngle: number | null = null): number {
+  // Modo Online: el entorno de una estación es territorio neutral
+  if (attacker && (target.sheltered || attacker.sheltered)) return 0;
   let dealt = 0;
   if ((target.shield ?? 0) > 0 && dmg > 0) {
     const absorbed = Math.min(target.shield as number, dmg);

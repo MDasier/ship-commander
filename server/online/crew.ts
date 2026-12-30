@@ -60,8 +60,8 @@ function shipmates(p: Player, room: Room): Player[] {
   return pilot ? [pilot, ...crewOf(pilot, room)] : [p];
 }
 
-// Lo que necesita el hangar: mi tripulación, con quién voy y naves con plaza libre.
-function stationInfo(p: Player, room: Room): Record<string, unknown> {
+// Para la interfaz de la estación: mi tripulación, con quién voy y naves con plaza libre.
+function crewInfo(p: Player, room: Room): Record<string, unknown> {
   const pilot = p.pilotingFor ? room.players[p.pilotingFor] : null;
   return {
     seats: seatCount(p.shipType),
@@ -73,4 +73,4 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
   };
 }
 
-module.exports = { crewOf, canBoard, board, unseat, shipmates, stationInfo };
+module.exports = { crewOf, canBoard, board, unseat, shipmates, crewInfo };

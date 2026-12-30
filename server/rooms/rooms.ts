@@ -90,6 +90,9 @@ function removeFromRoom(player: Player): void {
     player.gunnerId = null;
     player.gunnerIds = undefined;
     player.ridingWith = null;
+    player.sheltered = false;
+    player.damageMult = undefined;     // los talentos solo cuentan en el Online
+    player.missileMult = undefined;
     delete room.players[player.id];
     player.roomId = null;
     player.docked = false;

@@ -6,6 +6,7 @@ import { canvas, ctx, getMe, worldToScreen } from "./canvas";
 import { bindingText } from "../controls";
 import { i18nt } from "../../i18n.js";
 import { cockpitPoint, drawCockpitWaypoint } from "./cockpit";
+import { missionStatus, missionTitle } from "../missions";
 import { spawnOreSpark } from "../../particles.js";
 import { setMiningSound } from "../../sounds.js";
 
@@ -257,7 +258,7 @@ function drawWaypoint(target, label, color, me, camX, camY) {
   if (S.cockpitOn) { drawCockpitWaypoint(target, label, color); return; }
   const pos = worldToScreen(target.x, target.y, camX, camY);
   // Margen lateral amplio: a los lados están la telemetría y la leyenda de controles
-  const mx = Math.min(230, canvas.width * 0.18), m = 90;
+  const mx = Math.min(340, canvas.width * 0.24), m = 90;
   if (pos.x > 0 && pos.x < canvas.width && pos.y > 0 && pos.y < canvas.height) return;
   const cx = canvas.width / 2, cy = canvas.height / 2;
   const a = Math.atan2(pos.y - cy, pos.x - cx);
@@ -332,6 +333,36 @@ function drawOrePrices() {
   }
 }
 
+// Nivel del piloto y misiones en curso, bajo los créditos.
+function drawTracker(me) {
+  const prof = me.online;
+  if (!prof?.level) return;
+  const x = canvas.width - 28;
+  let y = S.cockpitOn ? 96 : 92;
+  const w = 210, need = S.online.catalog.xpToNext[prof.level] || 1;
+  text(i18nt("pilot.level", { n: prof.level }), x, y, "#d9d9d9", `13px ${FONT}`, "right");
+  ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fillRect(x - w, y + 8, w, 4);
+  ctx.fillStyle = "#ffc619"; ctx.fillRect(x - w, y + 8, w * Math.min(1, prof.xp / need), 4);
+  y += 40;
+  for (const m of prof.missions) {
+    const have = m.type === "deliver" ? Math.min(m.need, prof.cargo[m.item] || 0) : m.have;
+    const done = m.type !== "haul" && have >= m.need;
+    text(missionTitle(m), x, y, done ? "#29cc7a" : "#e8e8ee", `bold 14px ${FONT}`, "right");
+    text(missionStatus(m, have), x, y + 18, done ? "#29cc7a" : "#b9bbbe", `13px ${FONT}`, "right");
+    y += 46;
+  }
+}
+
+// Puntos del mapa a los que mandan las misiones en curso.
+function drawMissionWaypoints(me, camX, camY) {
+  const { zone } = S.online;
+  for (const m of me.online?.missions ?? []) {
+    if (m.x != null && m.zone === zone.id && m.have < m.need) {
+      drawWaypoint(m, m.target || i18nt("mission.target"), "#ff6a64", me, camX, camY);
+    }
+  }
+}
+
 function drawCargo(me) {
   if (!me.cargoMax) return;
   const used = cargoUsed(me), w = 220, x = canvas.width / 2 - w / 2, y = canvas.height - 62;
@@ -367,7 +398,9 @@ export function drawOnlineHud(camX, camY) {
   }
 
   if (!me.docked) {
-    if (zone.station) drawWaypoint(zone.station, i18nt("online.station"), "#ffc619", me, camX, camY);
+    if (zone.station) drawWaypoint(zone.station, i18nt(`station.${zone.id}`), "#ffc619", me, camX, camY);
+    drawMissionWaypoints(me, camX, camY);
+    drawTracker(me);
     zone.gates.forEach(g => drawWaypoint(g, i18nt(`zone.${g.to}`), "#6fa8ff", me, camX, camY));
 
     const key = bindingText("interact");

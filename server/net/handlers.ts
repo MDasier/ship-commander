@@ -494,7 +494,7 @@ function handleMessage(ws: any, player: Player, msg: any): void {
         vx: Math.cos(fireAngle) * CFG.TURRET_BULLET_SPEED + (pilot.vx ?? 0),
         vy: Math.sin(fireAngle) * CFG.TURRET_BULLET_SPEED + (pilot.vy ?? 0),
         team: player.team, ownerId: player.id,
-        damage: CFG.TURRET_DAMAGE,
+        damage: CFG.TURRET_DAMAGE * (player.damageMult ?? 1),
       });
     } else if (player.shipType === "capital") {
       // La Capital no dispara balas: su arma principal es el rayo cargado

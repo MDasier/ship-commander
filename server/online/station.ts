@@ -1,0 +1,141 @@
+// Todo lo que se puede hacer atracado: vender, reparar, comprar, mejorar, tripulación,
+// misiones y talentos. `stationInfo` es lo que necesita la interfaz de la estación.
+
+const CFG = require("../config");
+const { notifyPlayer } = require("../net/broadcast.ts");
+const { ZONES } = require("./zones.ts");
+const { crewOf, canBoard, board, unseat, crewInfo } = require("./crew.ts");
+const { ensureBoard, acceptMission, dropMission, claimMission, missionInfo } = require("./missions.ts");
+const {
+  ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, shipPrice, recoverPrice, repairPrice,
+  sellPrice, learnTalent, freePoints,
+} = require("./profile.ts");
+
+function pay(prof: OnlineProfile, price: number): boolean {
+  if (!(price >= 0) || prof.credits < price) return false;
+  prof.credits -= price;
+  return true;
+}
+
+// Reaplica stats tras un cambio sin regalar la reparación del casco.
+function refit(p: Player): void {
+  const missing = p.maxHp - p.hp;
+  applyOnlineStats(p);
+  p.hp = Math.max(1, p.maxHp - missing);
+}
+
+function sell(p: Player, zoneId: string, only: string): void {
+  const prof = ensureProfile(p);
+  for (const [item, n] of Object.entries(prof.cargo) as Array<[string, number]>) {
+    if (item === "crate" || (only && item !== only)) continue;   // los contenedores son de una misión
+    prof.credits += n * sellPrice(p, item, ZONES[zoneId].market);
+    delete prof.cargo[item];
+  }
+}
+
+function stationAction(p: Player, room: Room, msg: any): void {
+  const O = CFG.ONLINE;
+  const prof = ensureProfile(p);
+  const zoneId = room.zoneId!;
+  const id = String(msg.id ?? "");
+
+  switch (msg.action) {
+    case "undock":
+      p.docked = false;
+      p.cargoFullWarned = false;
+      p.y += 170;
+      crewOf(p, room).forEach((g: Player) => { g.docked = false; });
+      return;
+
+    case "board": {
+      const pilot = Object.hasOwn(room.players, id) ? room.players[id] : undefined;
+      if (!canBoard(p, pilot, room)) { notifyPlayer(p.id, "online.boardFailed"); return; }
+      board(p, pilot, room);
+      notifyPlayer(pilot!.id, "online.crewJoined");
+      return;
+    }
+
+    case "kick": {
+      const g = crewOf(p, room).find((c: Player) => c.id === id);
+      if (g) { unseat(g, room); notifyPlayer(g.id, "online.kicked"); }
+      return;
+    }
+
+    case "sell":
+      sell(p, zoneId, id);
+      return;
+
+    case "repair":
+      if (pay(prof, repairPrice(p))) p.hp = p.maxHp;
+      return;
+
+    case "buyShip":
+      if (prof.owned.includes(id) || !Object.hasOwn(O.SHIP_PRICES, id)) return;
+      if (pay(prof, shipPrice(p, id))) prof.owned.push(id);
+      return;
+
+    case "selectShip":
+      // Con carga o daños no se cambia de nave: evitaría pagar la reparación
+      if (!prof.owned.includes(id) || id === p.shipType) return;
+      if (Object.keys(prof.cargo).length || repairPrice(p) > 0) { notifyPlayer(p.id, "online.swapBlocked"); return; }
+      crewOf(p, room).forEach((g: Player) => { unseat(g, room); notifyPlayer(g.id, "online.kicked"); });
+      prof.ship = id;
+      p.shipType = id;
+      applyOnlineStats(p);
+      return;
+
+    case "upgrade": {
+      const up = Object.hasOwn(O.UPGRADES, id) ? O.UPGRADES[id] : null;
+      const level = upgradeLevel(p, id);
+      if (!up || level >= up.max || (up.ships && !up.ships.includes(p.shipType))) return;
+      if (!pay(prof, upgradePrice(p, id, level))) return;
+      (prof.upgrades[p.shipType] ??= {})[id] = level + 1;
+      refit(p);
+      return;
+    }
+
+    case "recover": {
+      const lost = prof.lost[p.shipType];
+      if (!lost || !pay(prof, recoverPrice(p, lost))) return;
+      const mounted = (prof.upgrades[p.shipType] ??= {});
+      for (const [u, lvl] of Object.entries(lost) as Array<[string, number]>) mounted[u] = Math.max(mounted[u] ?? 0, lvl);
+      delete prof.lost[p.shipType];
+      refit(p);
+      return;
+    }
+
+    case "talent":
+      if (learnTalent(p, id)) refit(p);
+      return;
+
+    case "respec":
+      if (!Object.keys(prof.talents).length || !pay(prof, O.RESPEC_PRICE)) return;
+      prof.talents = {};
+      refit(p);
+      return;
+
+    case "missionAccept": acceptMission(p, id); return;
+    case "missionDrop":   dropMission(p, id); return;
+    case "missionClaim":  claimMission(p, id, zoneId); return;
+  }
+}
+
+function stationInfo(p: Player, room: Room): Record<string, unknown> {
+  const O = CFG.ONLINE;
+  const zoneId = room.zoneId!;
+  const lost = p.online!.lost[p.shipType];
+  if (!p.pilotingFor) ensureBoard(p, zoneId);
+  return {
+    ...crewInfo(p, room),
+    missions: missionInfo(p, zoneId),
+    points: freePoints(p),
+    respec: O.RESPEC_PRICE,
+    repair: repairPrice(p),
+    recover: lost ? recoverPrice(p, lost) : 0,
+    prices: Object.fromEntries(Object.keys(O.ORES).map(o => [o, sellPrice(p, o, ZONES[zoneId].market)])),
+    ships: Object.fromEntries(Object.keys(O.SHIP_PRICES).map(s => [s, shipPrice(p, s)])),
+    upgrades: Object.fromEntries(Object.keys(O.UPGRADES).map(u => [u, upgradePrice(p, u, upgradeLevel(p, u))])),
+  };
+}
+
+module.exports = { stationAction, stationInfo };

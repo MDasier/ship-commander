@@ -26,9 +26,9 @@ function broadcastRoomList(): void {
 }
 
 // Aviso puntual a UN jugador (toast en el cliente). `key` es una clave i18n.
-function notifyPlayer(playerId: string, key: string): void {
+function notifyPlayer(playerId: string, key: string, vars?: Record<string, unknown>): void {
   const ws = clients.get(playerId);
-  if (ws) send(ws, { type: "notice", key });
+  if (ws) send(ws, { type: "notice", key, vars });
 }
 
 module.exports = { send, broadcastRoom, broadcastRoomList, notifyPlayer };

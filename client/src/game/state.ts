@@ -59,6 +59,7 @@ export const S = {
 
   // ── Modo Online (null fuera de él) ──
   online: null as any,           // { zone, catalog } del último mensaje "zone"
+  profile: null as any,          // { online, station } del último mensaje "profile"
   docked: false,
   miningHeld: false,
   // Vista de cabina (render/cockpit.ts)

@@ -11,6 +11,7 @@ interface ZoneDef {
   gates: ZoneGate[];
   fields: Array<{ x: number; y: number; r: number; count: number }>;
   ores: Record<string, number>;   // mineral → peso en el reparto
+  market: Record<string, number>; // multiplicador de lo que paga aquí la estación
   oreMult: number;
   pirates: boolean;
 }
@@ -29,13 +30,14 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 9800, y: 3600, r: 1500, count: 18 },
     ],
     ores: { ferrite: 8, cobalt: 1 },
+    market: {},
     oreMult: 1,
     pirates: false,
   },
   rift: {
     size: 18000,
     safe: false,
-    station: null,
+    station: { x: 9800, y: 5200 },     // Last Light, el puesto de los Drifters
     gates: [{ x: 2600, y: 9000, to: "haven" }],
     fields: [
       { x: 5800, y: 6000, r: 1700, count: 24 },
@@ -45,6 +47,7 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 14400, y: 14200, r: 1700, count: 20 },
     ],
     ores: { ferrite: 3, cobalt: 5, heliox: 2 },
+    market: { ferrite: 1.35, cobalt: 1.1, heliox: 0.85 },
     oreMult: 1.4,
     pirates: true,
   },

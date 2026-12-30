@@ -1,0 +1,37 @@
+// Forma de los datos de la estación que envía el servidor (server/online/station.ts).
+import type { Mission } from "../../game/missions";
+import type { ShipMeta } from "../ds";
+
+export type Levels = Record<string, number>;
+export type Profile = {
+  credits: number; owned: string[]; upgrades: Record<string, Levels>; lost: Record<string, Levels>;
+  cargo: Record<string, number>; rep: Record<string, number>; level: number; xp: number; talents: Levels;
+  missions: Mission[]; board: { offers: Mission[] } | null;
+};
+export type StationInfo = {
+  seats: number;
+  crew: { id: string; name: string }[];
+  pilot: { name: string; shipType: string } | null;
+  boardable: { id: string; name: string; shipType: string; free: number }[];
+  missions: { id: string; have: number; claimable: boolean }[];
+  points: number; respec: number; repair: number; recover: number;
+  prices: Record<string, number>; ships: Record<string, number>; upgrades: Record<string, number>;
+};
+export type OnlineShip = ShipMeta & { cargo?: number };
+export type Pilot = {
+  shipType: string; hp: number; maxHp: number; maxShield?: number; cargoMax?: number;
+  online?: Profile; station?: StationInfo | null;
+};
+export type Talent = { tree: string; step: number; max: number; gate: number };
+export type Catalog = {
+  ores: Record<string, { price: number }>;
+  upgrades: Record<string, { price: number; max: number; step: number; ships?: string[] }>;
+  factions: Record<string, { contact: string; perk: number }>;
+  ranks: number[]; talents: Record<string, Talent>; maxLevel: number; xpToNext: number[];
+};
+export type TabProps = {
+  me: Pilot; prof: Profile; info: StationInfo; catalog: Catalog; ships: Record<string, OnlineShip>;
+};
+
+export const money = (n: number) => `${Math.round(n).toLocaleString()} cr`;
+export const rankOf = (ranks: number[], rep: number) => ranks.filter((r) => rep >= r).length - 1;

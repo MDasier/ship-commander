@@ -260,6 +260,10 @@ const DEFAULTS = {
     VIEW_RANGE: 2600,            // px alrededor del piloto que se le envían
     MAX_SPEED: 16,               // px/tick; una nave puede fijar el suyo con onlineSpeed
     START_CREDITS: 500,
+    SAFE_RADIUS: 900,            // alrededor de las estaciones no hay daño
+    BOARD_REFRESH_MS: 300000,    // el tablón de misiones se renueva cada 5 min
+    RESPEC_PRICE: 1000,          // reiniciar los talentos
+    PIRATE_XP: 25,
     DOCK_RANGE: 280,
     GATE_RANGE: 240,
     JUMP_TICKS: 120,             // carga del salto (~2s)

@@ -6,7 +6,7 @@ const CFG = require("../config");
 const { applyDamage, killPlayer } = require("../entities/player.ts");
 const { broadcastRoom, notifyPlayer } = require("../net/broadcast.ts");
 const { FPS } = require("../constants.ts");
-const { cargoUsed } = require("./profile.ts");
+const { cargoUsed, addXp } = require("./profile.ts");
 
 // Primer asteroide sólido que corta el rayo desde la proa. Devuelve el punto de impacto.
 function raycast(p: Player, room: Room, range: number): { ast: Asteroid; x: number; y: number } | null {
@@ -51,7 +51,7 @@ function stepMining(p: Player, room: Room): void {
     return;
   }
 
-  p.mineHeat = heat + O.MINING_HEAT / FPS;
+  p.mineHeat = heat + O.MINING_HEAT * (p.heatMult ?? 1) / FPS;
 
   if (p.mineHeat >= 1) {
     p.mineHeat = 0;
@@ -78,6 +78,7 @@ function stepMining(p: Player, room: Room): void {
     const cargo = p.online!.cargo;
     cargo[ast.ore] = (cargo[ast.ore] ?? 0) + 1;
     ast.oreLeft!--;
+    addXp(p, O.ORES[ast.ore].price / 9);
     if (ast.oreLeft! <= 0) ast.oreRespawnAt = Date.now() + O.ORE_RESPAWN_MS;
     sendOre(room, ast);
   }
