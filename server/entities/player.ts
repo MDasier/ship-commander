@@ -124,6 +124,16 @@ function applyDamage(room: Room, target: Player, dmg: number, attacker: Player |
   return dealt;
 }
 
+// ¿Puede un disparo de `ownerId` (bando `team`) dañar a `target`? En las partidas solo
+// cuenta el bando. En una zona sin ley (room.pvp) un piloto también alcanza a los de su
+// bando si ha quitado el seguro o si el blanco es un criminal; nunca a su propia nave.
+function canHit(room: Room, team: Team | null, ownerId: string, target: Player): boolean {
+  if (target.team !== team) return true;
+  const shooter = room.pvp && !target.isBot ? room.players[ownerId] : null;
+  if (!shooter || shooter.isBot || target.id === (shooter.pilotingFor ?? shooter.id)) return false;
+  return !!shooter.weaponsFree || (target.wanted ?? 0) > 0;
+}
+
 function updateDamageLog(victim: Player, attackerId: string): void {
   const now = Date.now();
   victim.recentDamageFrom = (victim.recentDamageFrom || []).filter(e => now - e.time < 10000);
@@ -281,6 +291,7 @@ module.exports = {
   createPlayer,
   applyShipStats,
   applyDamage,
+  canHit,
   updateDamageLog,
   registerCrewDamage,
   serverChat,

@@ -14,6 +14,7 @@ export type StationInfo = {
   pilot: { name: string; shipType: string } | null;
   boardable: { id: string; name: string; shipType: string; free: number }[];
   missions: { id: string; have: number; claimable: boolean }[];
+  wanted: { id: string; name: string; zone: string; n: number }[];
   points: number; respec: number; repair: number; recover: number;
   prices: Record<string, number>; ships: Record<string, number>; upgrades: Record<string, number>;
 };

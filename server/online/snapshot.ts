@@ -6,18 +6,19 @@
 const CFG = require("../config");
 const { clients } = require("../state.ts") as { clients: Map<string, any> };
 const { stationInfo } = require("./station.ts");
+const { wreckLeft } = require("./wrecks.ts");
 
 const PUBLIC_FIELDS = [
   "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
   "angle", "shipType", "radarSignature", "hitFlash", "shieldFlash", "shieldHitAngle", "beamHit",
   "beamCharge", "emp", "empDisabled", "isBot", "docked", "mineBeam", "jumpTicks",
   "kills", "deaths", "assists", "damageDealt",
-  "pilotingFor", "gunnerId", "gunnerIds", "turretAngle", "turretAngles",
+  "wanted", "pilotingFor", "gunnerId", "gunnerIds", "turretAngle", "turretAngles",
 ] as const;
 
 const OWN_FIELDS = [
   "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
-  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineLock",
+  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineLock", "weaponsFree",
 ] as const;
 
 const round = (v: unknown): unknown =>
@@ -66,6 +67,7 @@ function sendSnapshots(room: Room, step: number): void {
       empPulses: near(room.empPulses),
       mines: near(room.mines),
       flare: near(room.flare),
+      wrecks: near(room.wrecks ?? []).map(w => ({ id: w.id, x: w.x, y: w.y, angle: round(w.angle), shipType: w.shipType, left: wreckLeft(w), max: w.max })),
       killFeed: room.killFeed,
       mineMax: CFG.MINE_MAX_ACTIVE,
       winner: null,

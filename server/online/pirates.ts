@@ -8,6 +8,7 @@ const { ZONES } = require("./zones.ts");
 const { shipmates } = require("./crew.ts");
 const { addXp } = require("./profile.ts");
 const { onKill } = require("./missions.ts");
+const { wreckShip } = require("./wrecks.ts");
 
 function spawnPirate(room: Room, shipType: string, at?: Vec2): Player {
   const bot: Player = makeBot(room, shipType);
@@ -70,6 +71,7 @@ function stepPirates(room: Room): void {
     if (!b.bountyPaid) {
       b.bountyPaid = true;
       payKill(b, room);
+      wreckShip(b, room);
       if (!b.missionId) room.nextPirateAt = now + CFG.ONLINE.PIRATE_RESPAWN_MS;
     }
     if (b.deadAt && now - b.deadAt > 1500) delete room.players[b.id];

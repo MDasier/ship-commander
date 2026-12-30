@@ -3,7 +3,7 @@
 // en área al pasar un enemigo. Las bengalas decaen.
 
 const CFG = require("../config");
-const { applyDamage, registerCrewDamage, killPlayer } = require("../entities/player.ts");
+const { applyDamage, canHit, registerCrewDamage, killPlayer } = require("../entities/player.ts");
 
 function stepEffects(room: Room): void {
   // ── Beams (rayo de la Capital): solo efecto visual, el daño ya se aplicó al disparar
@@ -21,13 +21,13 @@ function stepEffects(room: Room): void {
     if (mine.arm > 0) continue;   // aún no armada
     // ¿Enemigo dentro del radio de disparo?
     const trigger = Object.values(room.players).find(p =>
-      !p.dead && p.team !== mine.team && !p.pilotingFor &&
+      !p.dead && !p.pilotingFor && canHit(room, mine.team, mine.ownerId, p) &&
       Math.hypot(p.x - mine.x, p.y - mine.y) <= CFG.MINE_TRIGGER_RADIUS);
     if (!trigger) continue;
     // Explosión: daño en área que decae con la distancia
     const attacker = room.players[mine.ownerId];
     for (const p of Object.values(room.players)) {
-      if (p.dead || p.team === mine.team || p.pilotingFor) continue;
+      if (p.dead || p.pilotingFor || !canHit(room, mine.team, mine.ownerId, p)) continue;
       const dist = Math.hypot(p.x - mine.x, p.y - mine.y);
       if (dist > CFG.MINE_BLAST_RADIUS) continue;
       const dmg = CFG.MINE_DAMAGE * (1 - dist / CFG.MINE_BLAST_RADIUS);

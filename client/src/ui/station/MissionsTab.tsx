@@ -87,6 +87,17 @@ export default function MissionsTab({ prof, info, catalog }: TabProps) {
         <h2 className="m-0 text-[16px] font-bold">{t("mission.offers")}</h2>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">{offers.map((m) => card(m, false))}</div>
       </section>
+      <section className="gs-panel flex flex-col gap-2 p-5">
+        <h2 className="m-0 text-[16px] font-bold">{t("law.board")}</h2>
+        <p className="m-0 text-[14px] text-gs-grey-3">{t("law.boardDesc")}</p>
+        {info.wanted.map((w) => (
+          <div key={w.id} className="flex items-center gap-3 text-[15px]">
+            <span className="flex-1 font-bold text-[#ff8a84]">{w.name}</span>
+            <span className="text-gs-grey-2">{t(`zone.${w.zone}`)}</span>
+            <span className="gs-hud-mono font-bold text-gs-gold-bright">{money(w.n)}</span>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

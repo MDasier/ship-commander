@@ -30,6 +30,14 @@ const GENERATORS: Record<string, { faction: string; make: (tier: number, from: s
       return { type: "deliver", item: ore, need, credits: Math.round(need * CFG.ONLINE.ORES[ore].price * 1.6 + 120 * tier) };
     },
   },
+  salvage: {
+    faction: "drifters",
+    make(tier) {
+      const item = tier === 3 ? "parts" : "scrap";
+      const need = [between(10, 16), between(22, 34), between(8, 12)][tier - 1];
+      return { type: "salvage", item, need, credits: Math.round(need * CFG.ONLINE.ORES[item].price * 1.6 + 120 * tier) };
+    },
+  },
   haul: {
     faction: "deepcore",
     make(tier, from) {
@@ -87,7 +95,7 @@ function ensureBoard(p: Player, zoneId: string): void {
 }
 
 const progressOf = (p: Player, m: Mission): number =>
-  m.type === "deliver" ? Math.min(m.need, p.online!.cargo[m.item!] ?? 0) : m.have;
+  m.item ? Math.min(m.need, p.online!.cargo[m.item] ?? 0) : m.have;
 
 function canClaim(p: Player, m: Mission, zoneId: string): boolean {
   if (m.type === "haul") return m.to === zoneId && (p.online!.cargo.crate ?? 0) >= m.need;
@@ -125,7 +133,7 @@ function claimMission(p: Player, id: string, zoneId: string): void {
   const prof = p.online!;
   const m = prof.missions.find(o => o.id === id);
   if (!m || !canClaim(p, m, zoneId)) return;
-  if (m.type === "deliver") takeCargo(p, m.item!, m.need);
+  if (m.item) takeCargo(p, m.item, m.need);
   if (m.type === "haul") takeCargo(p, "crate", m.need);
   prof.missions = prof.missions.filter(o => o !== m);
   prof.credits += m.credits;

@@ -17,6 +17,7 @@ const DEFAULT_BINDINGS = {
   brake: " ",
   interact: "e",
   cockpit: "v",
+  weapons: "g",
 };
 
 const BINDING_LABELS = {
@@ -33,6 +34,7 @@ const BINDING_LABELS = {
   brake: "Brake",
   interact: "Atracar / saltar (Online)",
   cockpit: "Vista de cabina (minera / torreta)",
+  weapons: "Seguro de armas (Online)",
 };
 
 // Teclas que no se pueden asignar (fijas)

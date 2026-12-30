@@ -5,6 +5,7 @@ const CFG = require("../config");
 const { notifyPlayer } = require("../net/broadcast.ts");
 const { ZONES } = require("./zones.ts");
 const { crewOf, canBoard, board, unseat, crewInfo } = require("./crew.ts");
+const { wantedList } = require("./law.ts");
 const { ensureBoard, acceptMission, dropMission, claimMission, missionInfo } = require("./missions.ts");
 const {
   ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, shipPrice, recoverPrice, repairPrice,
@@ -128,6 +129,7 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
   return {
     ...crewInfo(p, room),
     missions: missionInfo(p, zoneId),
+    wanted: wantedList(),
     points: freePoints(p),
     respec: O.RESPEC_PRICE,
     repair: repairPrice(p),

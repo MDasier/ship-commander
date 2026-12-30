@@ -28,7 +28,7 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function cockpitKind(me) {
   if (!me || me.dead || me.docked || S.winner) return null;
   if (me.pilotingFor) return S.players[me.pilotingFor] ? "turret" : null;
-  return S.online && S.shipMeta?.[me.shipType]?.mining ? "miner" : null;
+  return S.online && S.shipMeta?.[me.shipType]?.tool ? "miner" : null;
 }
 
 export function toggleCockpit() {
@@ -291,6 +291,12 @@ function drawShip3d(p, me) {
   ctx.fillStyle = col; ctx.fillRect(c.x - 24, c.y - r - 9, 48 * clamp(p.hp / (p.maxHp || 100), 0, 1), 4);
 }
 
+function drawWreck3d(w, me) {
+  drawShip3d({ ...w, dead: true }, me);
+  const p = project(w.x, w.y);
+  if (p && p.depth < 1200) label(`${i18nt("online.wreck")}  ${w.left}`, p.x, p.y - 46 * p.k - 8, "#b9c4d2", 13);
+}
+
 function label(str, x, y, color, size = 14, align = "center", bold = false) {
   ctx.textAlign = align; ctx.font = `${bold ? "bold " : ""}${size}px ${FONT}`; ctx.fillStyle = color;
   ctx.fillText(str, x, y);
@@ -495,6 +501,7 @@ export function drawCockpitView() {
   for (const p of Object.values(S.players)) {
     if (p.id !== me.id && p.id !== ship.id && !p.pilotingFor) add(p, () => drawShip3d(p, me));
   }
+  for (const w of S.wrecks) add(w, () => drawWreck3d(w, me));
   items.sort((a, b) => b.d - a.d).forEach(i => i.draw());
 
   drawDust(ship);

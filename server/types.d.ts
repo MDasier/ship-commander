@@ -34,6 +34,19 @@ interface ZoneGate {
   to: string;
 }
 
+// Restos de una nave (server/online/wrecks.ts).
+interface Wreck {
+  id: number;
+  x: number;
+  y: number;
+  angle: number;
+  shipType: string;
+  loot: Record<string, number>;
+  max: number;
+  until: number;
+  derelict: boolean;
+}
+
 // Encargo del tablón (server/online/missions.ts). Los campos opcionales dependen del tipo.
 interface Mission {
   id: string;
@@ -68,6 +81,8 @@ interface OnlineProfile {
   talents: Record<string, number>;
   missions: Mission[];
   board: { zone: string; at: number; offers: Mission[] } | null;
+  wanted: number;                                     // recompensa por su cabeza
+  wantedUntil: number;
 }
 
 interface Asteroid {
@@ -260,6 +275,8 @@ interface Player {
   parkedHp?: number;           // casco de su propia nave mientras va en la de otro
   deathSettled?: boolean;      // ya se cobró esta muerte
   killedBy?: string | null;
+  wanted?: number;             // copia pública de online.wanted
+  weaponsFree?: boolean;       // seguro quitado: puede dañar a otros pilotos
   sheltered?: boolean;         // junto a una estación: ni da ni recibe daño
   profileSent?: string;        // último perfil enviado, para no repetirlo
   maxSpeed?: number;
@@ -328,6 +345,8 @@ interface Room {
   // Modo Online: zona permanente (server/online/zones.ts)
   online?: boolean;
   zoneId?: string;
+  pvp?: boolean;               // se puede atacar a pilotos del mismo bando
+  wrecks?: Wreck[];
   ticksSinceSnapshot?: number;
   nextPirateAt?: number;
 

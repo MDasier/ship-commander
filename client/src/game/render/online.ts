@@ -4,13 +4,15 @@
 import { S } from "../state";
 import { canvas, ctx, getMe, worldToScreen } from "./canvas";
 import { bindingText } from "../controls";
+import { buildShipPath } from "../shapes";
 import { i18nt } from "../../i18n.js";
 import { cockpitPoint, drawCockpitWaypoint } from "./cockpit";
 import { missionStatus, missionTitle } from "../missions";
 import { spawnOreSpark } from "../../particles.js";
 import { setMiningSound } from "../../sounds.js";
 
-export const ORE_COLORS = { ferrite: "#e08a4a", cobalt: "#5aa2ff", heliox: "#ffe066" };
+export const ORE_COLORS = { ferrite: "#e08a4a", cobalt: "#5aa2ff", heliox: "#ffe066", scrap: "#9aa7b5", parts: "#6ff0d0", crate: "#c9a26b" };
+const SALVAGE = ["scrap", "parts"];
 const FONT = "'Courier New', monospace";
 const TAU = Math.PI * 2;
 
@@ -23,6 +25,24 @@ export function drawZoneStructures(camX, camY) {
   const { station, gates } = S.online.zone;
   if (station) drawStation(worldToScreen(station.x, station.y, camX, camY));
   gates.forEach(g => drawGate(worldToScreen(g.x, g.y, camX, camY)));
+  S.wrecks.forEach(w => drawWreck(w, worldToScreen(w.x, w.y, camX, camY)));
+}
+
+// Restos de una nave: silueta oscura con chispazos y lo que le queda dentro.
+function drawWreck(w, pos) {
+  if (offscreen(pos, 120)) return;
+  ctx.save();
+  ctx.translate(pos.x, pos.y); ctx.rotate(w.angle);
+  ctx.beginPath(); buildShipPath(ctx, w.shipType);
+  ctx.fillStyle = "#23262d"; ctx.fill();
+  ctx.strokeStyle = "#565d69"; ctx.lineWidth = 1.5; ctx.stroke();
+  if (Math.random() < 0.05) {
+    ctx.strokeStyle = "#ffd98a"; ctx.lineWidth = 1.5;
+    const x = (Math.random() - 0.5) * 40, y = (Math.random() - 0.5) * 24;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (Math.random() - 0.5) * 22, y + (Math.random() - 0.5) * 22); ctx.stroke();
+  }
+  ctx.restore();
+  text(`${i18nt("online.wreck")} · ${w.left}`, pos.x, pos.y + 48, "#9aa7b5", `13px ${FONT}`);
 }
 
 function drawStation(pos) {
@@ -171,6 +191,7 @@ let lastCargo = 0;
 export const cargoUsed = me => Object.values(me?.online?.cargo ?? {}).reduce((s, n) => s + n, 0);
 
 function targetOre(x, y) {
+  if (S.wrecks.some(w => Math.hypot(w.x - x, w.y - y) < 44)) return ORE_COLORS.scrap;
   const a = S.asteroids.find(o => o.z === 0 && Math.hypot(o.x - x, o.y - y) < o.r + 6);
   return a && a.oreLeft > 0 ? ORE_COLORS[a.ore] : null;
 }
@@ -323,9 +344,10 @@ function drawOreInfo(me, camX, camY) {
 // Tabla de precios, del más valioso al menos.
 function drawOrePrices() {
   const x = 24;
+  const salvager = S.shipMeta?.[getMe().shipType]?.tool === "salvage";
   let y = 276;
   text(i18nt("online.orePrices"), x, y, "#74767d", `13px ${FONT}`, "left");
-  for (const [ore, { price }] of Object.entries(S.online.catalog.ores).sort((a, b) => b[1].price - a[1].price)) {
+  for (const [ore, { price }] of Object.entries(S.online.catalog.ores).filter(([o]) => SALVAGE.includes(o) === salvager).sort((a, b) => b[1].price - a[1].price)) {
     y += 22;
     ctx.fillStyle = ORE_COLORS[ore] || "#fff"; ctx.fillRect(x, y - 9, 9, 9);
     text(i18nt(`ore.${ore}`), x + 18, y, "#d9d9d9", `14px ${FONT}`, "left");
@@ -345,7 +367,7 @@ function drawTracker(me) {
   ctx.fillStyle = "#ffc619"; ctx.fillRect(x - w, y + 8, w * Math.min(1, prof.xp / need), 4);
   y += 40;
   for (const m of prof.missions) {
-    const have = m.type === "deliver" ? Math.min(m.need, prof.cargo[m.item] || 0) : m.have;
+    const have = m.item ? Math.min(m.need, prof.cargo[m.item] || 0) : m.have;
     const done = m.type !== "haul" && have >= m.need;
     text(missionTitle(m), x, y, done ? "#29cc7a" : "#e8e8ee", `bold 14px ${FONT}`, "right");
     text(missionStatus(m, have), x, y + 18, done ? "#29cc7a" : "#b9bbbe", `13px ${FONT}`, "right");
@@ -361,6 +383,14 @@ function drawMissionWaypoints(me, camX, camY) {
       drawWaypoint(m, m.target || i18nt("mission.target"), "#ff6a64", me, camX, camY);
     }
   }
+}
+
+// En zona sin ley: estado del seguro y precio de tu cabeza.
+function drawLaw(me) {
+  if (S.online.zone.safe) return;
+  const y = 78, cx = canvas.width / 2;
+  if (me.wanted) text(i18nt("law.wanted", { n: me.wanted }), cx, y, "#ff5a5a", `bold 14px ${FONT}`);
+  else if (me.weaponsFree) text(`[${bindingText("weapons")}] ${i18nt("law.weaponsFree")}`, cx, y, "#ffb347", `13px ${FONT}`);
 }
 
 function drawCargo(me) {
@@ -426,11 +456,13 @@ export function drawOnlineHud(camX, camY) {
       return;
     }
 
-    if (me.cargoMax) drawOreInfo(me, camX, camY);
+    const tool = S.shipMeta?.[me.shipType]?.tool;
+    if (tool === "mine") drawOreInfo(me, camX, camY);
+    drawLaw(me);
     drawHeatGauge(me);
     if (!S.cockpitOn) {                   // en cabina la bodega va en la consola
       drawCargo(me);
-      if (me.cargoMax) drawOrePrices();
+      if (tool === "mine" || tool === "salvage") drawOrePrices();
     }
   }
   ctx.restore();

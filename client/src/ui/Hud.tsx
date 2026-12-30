@@ -36,6 +36,7 @@ const ACTION_LEGEND: { action: string; label: string }[] = [
 const ONLINE_LEGEND = [
   { action: "interact", label: "online.legInteract" },
   { action: "cockpit", label: "online.legCockpit" },
+  { action: "weapons", label: "online.legWeapons" },
 ];
 const FIXED_LEGEND: { cap: string; label: string }[] = [
   { cap: "Tab", label: "controls.fxScore" },

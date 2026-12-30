@@ -13,7 +13,7 @@
 import { S } from "./state";
 import { ws } from "./net";
 import { PING_COOLDOWN_MS, CFG_RESPAWN_DELAY } from "./constants";
-import { isMiner, setMining } from "./actions";
+import { hasTool, setMining } from "./actions";
 import {
   initAudio, playMissileSound, playAlertSound,
   playPingSound, playBeamReadySound, playAbilityReadySound,
@@ -79,7 +79,7 @@ export function installInput(deps: InputDeps) {
     const me = getMe();
     if (!me || me.dead) return;
     if (e.button === 0) {
-      if (isMiner()) { initAudio(); S.miningHeld = false; setMining(true); return; }
+      if (hasTool()) { initAudio(); S.miningHeld = false; setMining(true); return; }
       if (isCapitalPilot()) { startBeamCharge(); return; }
       stopAutoFire();
       S.mouseLeftHeld = true;
@@ -187,6 +187,11 @@ export function installInput(deps: InputDeps) {
       } else {
         ws.send(JSON.stringify({ type: "flare" }));
       }
+    }
+
+    // Seguro de las armas: sin él se puede dañar a otros pilotos en zonas sin ley
+    if (S.online && bindings.weapons && key === bindings.weapons && !e.repeat) {
+      ws.send(JSON.stringify({ type: "online", action: "weapons", on: !getMe()?.weaponsFree }));
     }
 
     if (bindings.cockpit && key === bindings.cockpit && !e.repeat) toggleCockpit();

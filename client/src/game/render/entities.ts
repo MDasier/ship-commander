@@ -347,7 +347,7 @@ function drawShip(player, camX, camY) {
 
     // Callsign (sube si hay escudo para no solapar)
     ctx.save();
-    ctx.fillStyle = player.id === S.myId ? "#00ccff" : "rgba(255,255,255,0.6)";
+    ctx.fillStyle = player.wanted ? "#ff5a5a" : player.id === S.myId ? "#00ccff" : "rgba(255,255,255,0.6)";
     ctx.font = "11px 'Courier New', monospace";
     ctx.textAlign = "center";
     ctx.fillText(player.name || "Pilot", pos.x, pos.y + (hasShield ? offY - 12 : offY - 6));

@@ -8,7 +8,9 @@ const { clients } = require("../state.ts") as { clients: Map<string, any> };
 const { send, notifyPlayer } = require("../net/broadcast.ts");
 const { removeFromRoom } = require("../rooms/rooms.ts");
 const { ZONES, START_ZONE, getZoneRoom } = require("./zones.ts");
-const { stepMining, regrowOre } = require("./mining.ts");
+const { stepTool, regrowOre } = require("./tools.ts");
+const { wreckShip, stepWrecks } = require("./wrecks.ts");
+const { judgeKill, stepLaw, settleFine } = require("./law.ts");
 const { sendSnapshots } = require("./snapshot.ts");
 const { crewOf, unseat } = require("./crew.ts");
 const { stepPirates } = require("./pirates.ts");
@@ -67,6 +69,7 @@ function spawnAtStation(p: Player): void {
   p.docked = true;
   p.mining = false;
   p.deathSettled = false;
+  p.wanted = p.online!.wanted;
   p.angle = 0;
   p.input = {};
   applyOnlineStats(p);
@@ -88,6 +91,9 @@ function settleDeath(p: Player): void {
   p.respawnReadyAt = Date.now() + CFG.ONLINE.RESPAWN_MS;
   // Tripulante: la nave perdida no era suya, así que no paga ni pierde nada
   if (p.ridingWith) { notifyPlayer(p.id, "online.crewShipLost"); return; }
+  const room = getZoneRoom(p.roomId!.split(":")[1]);
+  judgeKill(p, room);
+  wreckShip(p, room, prof.cargo);
   p.mining = false;
   p.mineBeam = null;
   p.jumpTicks = 0;
@@ -160,12 +166,14 @@ function stepOnline(room: Room): void {
     capSpeed(p);
     p.sheltered = inSafeRadius(p, room);
     selfRepair(p);
-    stepMining(p, room);
+    stepTool(p, room);
+    stepLaw(p);
     if (!p.dead) stepJump(p, room);
   }
 
   stepPirates(room);
   regrowOre(room);
+  stepWrecks(room);
   if (room.killFeed.length) room.killFeed = room.killFeed.filter(k => Date.now() - k.time < 8000);
 }
 
@@ -183,6 +191,7 @@ function broadcastOnline(room: Room, broadcast: boolean): void {
 function interact(p: Player, room: Room): void {
   const def = ZONES[room.zoneId!];
   if (def.station && Math.hypot(def.station.x - p.x, def.station.y - p.y) < CFG.ONLINE.DOCK_RANGE) {
+    if (def.safe && !settleFine(p)) return;
     p.docked = true;
     p.mining = false;
     p.mineBeam = null;
@@ -235,6 +244,7 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
   if (msg.type === "online") {
     if (p.dead) return true;
     if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
+    else if (msg.action === "weapons") p.weaponsFree = !!msg.on;
     else if (msg.action === "interact") { if (!p.docked) interact(p, room); }
     else if (p.docked) stationAction(p, room, msg);
     return true;

@@ -5,7 +5,7 @@
 
 const CFG = require("../config");
 const { segmentHitsAsteroid, shipCapsule, segToSegDist, isSheltered } = require("./physics.ts");
-const { applyDamage, registerCrewDamage, killPlayer } = require("../entities/player.ts");
+const { applyDamage, canHit, registerCrewDamage, killPlayer } = require("../entities/player.ts");
 const { steerMissile } = require("./weapons.ts");
 
 function collideAsteroids(room: Room): void {
@@ -101,7 +101,7 @@ function stepBullets(room: Room): void {
 
     for (const p of Object.values(room.players)) {
 
-      if (p.dead || p.team === b.team || p.pilotingFor) continue;
+      if (p.dead || p.pilotingFor || !canHit(room, b.team, b.ownerId, p)) continue;
 
       const cap = shipCapsule(p);
 
@@ -250,7 +250,7 @@ function stepMissiles(room: Room): void {
 
     for (const p of Object.values(room.players)) {
 
-      if (p.dead || p.team === m.team || p.pilotingFor) continue;
+      if (p.dead || p.pilotingFor || !canHit(room, m.team, m.ownerId, p)) continue;
 
       const cap = shipCapsule(p);
 

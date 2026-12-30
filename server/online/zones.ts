@@ -47,7 +47,7 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 14400, y: 14200, r: 1700, count: 20 },
     ],
     ores: { ferrite: 3, cobalt: 5, heliox: 2 },
-    market: { ferrite: 1.35, cobalt: 1.1, heliox: 0.85 },
+    market: { ferrite: 1.35, cobalt: 1.1, heliox: 0.85, scrap: 1.2 },
     oreMult: 1.4,
     pirates: true,
   },
@@ -106,7 +106,7 @@ function getZoneRoom(zoneId: string): Room {
     players: {}, bullets: [], missiles: [], beams: [], empPulses: [], mines: [], flare: [],
     asteroids: createFields(def),
     winner: null, killFeed: [], timeLeft: 0, allowJoinMidGame: false,
-    online: true, zoneId, ticksSinceSnapshot: 0, nextPirateAt: 0,
+    online: true, zoneId, pvp: !def.safe, wrecks: [], ticksSinceSnapshot: 0, nextPirateAt: 0,
   };
   return rooms[id];
 }

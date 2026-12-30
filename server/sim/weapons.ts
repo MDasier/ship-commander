@@ -3,7 +3,7 @@
 
 const CFG = require("../config");
 const { shipCapsule, segToSegDist, isSheltered } = require("./physics.ts");
-const { applyDamage, updateDamageLog, killPlayer } = require("../entities/player.ts");
+const { applyDamage, canHit, updateDamageLog, killPlayer } = require("../entities/player.ts");
 
 // Aplica el efecto EMP a una nave. `ticks` = duración; `disable` = si además la "apaga".
 function applyEmp(target: Player, ticks: number, disable: boolean): void {
@@ -42,7 +42,7 @@ function fireCapitalBeam(player: Player, room: Room): void {
   // 2) Enemigo más cercano cuya cápsula intersecta el rayo dentro de blockDist
   let hitPlayer: Player | null = null, hitDist = blockDist;
   for (const p of Object.values(room.players)) {
-    if (p.dead || p.team === player.team || p.pilotingFor || p.id === player.id) continue;
+    if (p.dead || p.pilotingFor || p.id === player.id || !canHit(room, player.team, player.id, p)) continue;
     const cap = shipCapsule(p);
     const d = segToSegDist(ox, oy, ex, ey, cap.rx, cap.ry, cap.fx, cap.fy);
     if (d < CFG.CAPITAL_BEAM_HALFWIDTH + cap.r) {
@@ -80,7 +80,7 @@ function fireCapitalBeam(player: Player, room: Room): void {
 function fireEmpPulse(player: Player, room: Room): void {
   const R = CFG.EMP_PULSE_RADIUS;
   for (const p of Object.values(room.players)) {
-    if (p.dead || p.team === player.team || p.pilotingFor || p.id === player.id) continue;
+    if (p.dead || p.pilotingFor || p.id === player.id || !canHit(room, player.team, player.id, p)) continue;
     if (Math.hypot(p.x - player.x, p.y - player.y) > R) continue;
     if (isSheltered(p.x, p.y, room.asteroids)) continue;
     const dur = CFG.EMP_DISABLE_MIN +
