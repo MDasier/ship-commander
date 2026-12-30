@@ -7,8 +7,9 @@ const { makeBot } = require("../ai/ai.ts");
 const { ZONES } = require("./zones.ts");
 const { shipmates } = require("./crew.ts");
 const { addXp } = require("./profile.ts");
-const { onKill } = require("./missions.ts");
+const { onKill, advance } = require("./missions.ts");
 const { wreckShip } = require("./wrecks.ts");
+const { members } = require("./groups.ts");
 
 function spawnPirate(room: Room, shipType: string, at?: Vec2): Player {
   const bot: Player = makeBot(room, shipType);
@@ -42,11 +43,28 @@ function spawnTarget(room: Room, m: Mission): void {
   bot.thrustVal = (bot.thrustVal ?? 0) * 1.4;
 }
 
+// Asalto a una guarida: cada oleada sale cuando cae la anterior y es algo mayor.
+function nextWave(p: Player, room: Room, m: Mission): void {
+  if (m.wave) advance(p, m);
+  if (m.have >= m.need) return;
+  m.wave = (m.wave ?? 0) + 1;
+  const ships = ["fighter", "interceptor", "fighter", "bomber", "fighter", "gunship"].slice(0, 1 + m.wave + (m.tier - 1));
+  for (const s of ships) {
+    const b = spawnPirate(room, s, { x: m.x!, y: m.y! });
+    b.missionId = m.id;
+  }
+  notifyPlayer(p.id, "mission.wave", { n: m.wave, total: m.need });
+}
+
 // Reparte recompensa, experiencia y progreso de misión entre quienes iban en la nave.
 function payKill(bot: Player, room: Room): void {
-  const killer = bot.killedBy ? room.players[bot.killedBy] : null;
+  let killer: Player | null = bot.killedBy ? room.players[bot.killedBy] : null;
+  if (killer?.wingOf) killer = room.players[killer.wingOf];      // lo que cae a manos de un contratado es del jefe
   if (!killer?.online) return;
-  const team: Player[] = shipmates(killer, room);
+  // La nave que lo derribó y el resto del grupo que esté por la zona
+  const team = [...new Set((members(killer) as Player[])
+    .filter(m => m.roomId === room.id && !m.dead && Math.hypot(m.x - bot.x, m.y - bot.y) < CFG.ONLINE.SHARE_RANGE || m === killer)
+    .flatMap(m => shipmates(m, room) as Player[]))];
   const bounty = Math.ceil(CFG.ONLINE.PIRATE_BOUNTY / team.length);
   for (const mate of team) {
     mate.online!.credits += bounty;
@@ -63,32 +81,40 @@ function stepPirates(room: Room): void {
   const alive = new Set<string>();
 
   for (const b of Object.values(room.players)) {
-    if (!b.isBot) continue;
+    if (!b.isBot || b.wingOf || b.boss) continue;
     if (!b.dead) {
-      if (b.missionId) alive.add(b.missionId); else patrol++;
+      if (b.missionId) alive.add(b.missionId); else if (!b.minion) patrol++;
       continue;
     }
     if (!b.bountyPaid) {
       b.bountyPaid = true;
       payKill(b, room);
       wreckShip(b, room);
-      if (!b.missionId) room.nextPirateAt = now + CFG.ONLINE.PIRATE_RESPAWN_MS;
+      if (!b.missionId && !b.minion) room.nextPirateAt = now + CFG.ONLINE.PIRATE_RESPAWN_MS;
     }
     if (b.deadAt && now - b.deadAt > 1500) delete room.players[b.id];
   }
 
   if (!def.pirates) return;
   if (patrol < CFG.ONLINE.PIRATES && now >= (room.nextPirateAt ?? 0)) {
-    spawnPirate(room, Math.random() < 0.6 ? "fighter" : "interceptor");
+    const bot = spawnPirate(room, def.pirateShips[Math.floor(Math.random() * def.pirateShips.length)]);
+    bot.maxHp = Math.round(bot.maxHp * (def.pirateHp ?? 1));
+    bot.hp = bot.maxHp;
   }
 
   // Los objetivos aparecen mientras quien aceptó la caza esté en la zona
   const wanted = new Set<string>();
   for (const p of Object.values(room.players)) {
     for (const m of (!p.isBot && p.online?.missions) || []) {
-      if (m.type !== "bounty" || m.zone !== room.zoneId || m.have >= m.need) continue;
-      wanted.add(m.id);
-      if (!alive.has(m.id)) spawnTarget(room, m);
+      if (m.zone !== room.zoneId || m.have >= m.need) continue;
+      if (m.type === "bounty") {
+        wanted.add(m.id);
+        if (!alive.has(m.id)) spawnTarget(room, m);
+      }
+      if (m.type === "assault") {
+        wanted.add(m.id);
+        if (!alive.has(m.id) && !p.dead && Math.hypot(p.x - m.x!, p.y - m.y!) < 1500) nextWave(p, room, m);
+      }
     }
   }
   for (const b of Object.values(room.players)) {

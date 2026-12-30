@@ -68,6 +68,7 @@ export const S = {
   cockpitOn: false,              // y ahora mismo se puede mostrar
   heading: 0,                    // rumbo al que se mira en cabina
   lastShotAt: 0,
+  banner: null as any,           // { key, vars, tone, at }: aviso grande a toda la zona
   zoneAt: 0,                     // performance.now() al entrar en la zona (rótulo/destello)
 
   // ── Objetivo / radar / sensores ──

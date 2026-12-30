@@ -406,12 +406,13 @@ function updateHUD(me) {
   // Habilidad especial [X]: EMP (Disruptor) / mina (Interceptor)
   const abilityRow = document.getElementById("abilityRow");
   if (abilityRow) {
-    const hasAbility = !me.pilotingFor && (me.shipType === "emp" || me.shipType === "interceptor");
+    const roleAbility = S.online ? { gunship: "ability.provoke", medic: "ability.pulse" }[me.shipType] : null;
+    const hasAbility = !me.pilotingFor && (me.shipType === "emp" || me.shipType === "interceptor" || !!roleAbility);
     abilityRow.style.display = hasAbility ? "" : "none";
     if (hasAbility) {
       const isEmp = me.shipType === "emp";
-      const cd = isEmp ? (me.empCooldown ?? 0) : (me.mineCooldown ?? 0);
-      document.getElementById("abilityName").textContent = isEmp ? "EMP" : "MINA";
+      const cd = roleAbility ? (me.abilityCd ?? 0) : isEmp ? (me.empCooldown ?? 0) : (me.mineCooldown ?? 0);
+      document.getElementById("abilityName").textContent = roleAbility ? i18nt(roleAbility) : isEmp ? "EMP" : "MINA";
       const cdEl = document.getElementById("abilityCd");
       if (cd > 0) {
         cdEl.textContent = Math.ceil(cd / 60) + "s";

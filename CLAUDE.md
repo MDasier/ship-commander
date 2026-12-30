@@ -119,7 +119,10 @@ Hoja de ruta y decisiones de diseño en `docs/online-roadmap.md`. Vive en `serve
 - **Naves exclusivas:** `onlineOnly: true` en `SHIP_TYPES`. No se ofrecen ni se aceptan en co-op ni en práctica.
 - **Progreso** (`profile.ts`): en memoria y ligado a la conexión. Recargar la página lo pierde.
 - **Tripulación** (`crew.ts`): reutiliza los vínculos piloto↔artillero del co-op (`pilotingFor`, `gunnerId`, `gunnerIds`). Se sube en la estación (`board`, `kick`, `leaveCrew`), la tripulación cambia de zona con la nave y la recompensa se reparte.
-- `ONLINE_START_CREDITS` (env) cambia los créditos iniciales, para probar naves caras sin tener que ganarlas.
+- `ONLINE_START_CREDITS` y `ONLINE_START_LEVEL` (env) cambian los créditos y el nivel iniciales, para probar sin tener que progresar antes.
+- **Estación** (`station.ts`, `missions.ts`, `profile.ts`): el perfil y los datos de la estación viajan en el mensaje `profile`, solo cuando cambian. Los tipos de encargo son generadores en `missions.ts`; facciones y talentos están en `catalog.ts`. Un talento nuevo necesita su efecto en `applyOnlineStats` y sus textos `talent.*`.
+- **Quién daña a quién** se decide solo en `canHit` (`entities/player.ts`). En zonas `pvp` depende del seguro de armas, del grupo y de si el blanco es un criminal (`law.ts`).
+- **Bots con papel propio** (`wings.ts`, `boss.ts`) definen `bot.brain`; el resto usa `computeBotAI`. La amenaza (`bot.threat`) solo se acumula en salas `online`.
 - **Vista de cabina** (`game/render/cockpit.ts`): proyecta el mismo plano 2D en primera persona. Es solo dibujo y puntería; se usa en la minera y en las torretas de Gunship y Capital. `S.cockpitOn` indica si está activa.
 - **Cliente:** `game/render/online.ts` (canvas) y `ui/Station.tsx` (hangar). `S.online` es `null` fuera de este modo.
 - Economía, minería y piratas se ajustan en `CFG.ONLINE` (`server/config.js`).

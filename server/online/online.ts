@@ -13,6 +13,10 @@ const { wreckShip, stepWrecks } = require("./wrecks.ts");
 const { judgeKill, stepLaw, settleFine } = require("./law.ts");
 const { sendSnapshots } = require("./snapshot.ts");
 const { crewOf, unseat } = require("./crew.ts");
+const { wingsOf, setWingsDocked, placeWing, stepWings } = require("./wings.ts");
+const { useAbility, stepTimers } = require("./abilities.ts");
+const { stepBoss } = require("./boss.ts");
+const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
 const { stationAction } = require("./station.ts");
 const { onCargoLost } = require("./missions.ts");
@@ -28,6 +32,7 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   const next: Room = getZoneRoom(zoneId);
   const from: Room | undefined = (Object.keys(ZONES).map(getZoneRoom) as Room[]).find(r => r.players[p.id]);
   const crew: Player[] = from ? crewOf(p, from) : [];
+  const wings: Player[] = from ? wingsOf(p, from) : [];
 
   for (const id of Object.keys(ZONES)) delete getZoneRoom(id).players[p.id];
   next.players[p.id] = p;
@@ -43,7 +48,7 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   const O = CFG.ONLINE;
   send(clients.get(p.id) ?? {}, {
     type: "zone",
-    zone: { id: zoneId, safe: def.safe, station: def.station, gates: def.gates },
+    zone: { id: zoneId, safe: def.safe, station: def.station, lair: def.lair ?? null, gates: def.gates.map((g: ZoneGate) => ({ ...g, min: ZONES[g.to].minLevel ?? 1 })) },
     world: { width: next.worldW, height: next.worldH },
     asteroids: next.asteroids,
     catalog: {
@@ -56,6 +61,13 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   });
 
   crew.forEach(g => enterZone(g, zoneId, x, y));   // la tripulación viaja con la nave
+  wings.forEach((b, i) => {
+    delete from!.players[b.id];
+    next.players[b.id] = b;
+    b.roomId = next.id;
+    b.docked = p.docked;
+    placeWing(b, p, i);
+  });
 }
 
 // Deja al piloto atracado en la estación con la nave activa a punto.
@@ -151,7 +163,15 @@ function stepJump(p: Player, room: Room): void {
 function stepOnline(room: Room): void {
   for (const p of Object.values(room.players)) {
     if (!room.players[p.id]) continue;       // acaba de saltar con su piloto en este mismo tick
-    if (p.isBot) { capSpeed(p); continue; }
+    if (!p.docked) stepTimers(p);
+    // La guarida del jefe es suya: los piratas corrientes no se meten en esa pelea
+    const lair = ZONES[room.zoneId!].lair;
+    p.inLair = !!lair && Math.hypot(lair.x - p.x, lair.y - p.y) < CFG.ONLINE.BOSS.LEASH;
+    if (p.isBot) {
+      capSpeed(p);
+      if (p.wingOf && !p.dead && !p.docked) stepTool(p, room);
+      continue;
+    }
     if (p.dead) {
       if (!p.deathSettled) settleDeath(p);
       else if (Date.now() > (p.respawnReadyAt ?? 0)) spawnAtStation(p);
@@ -172,6 +192,8 @@ function stepOnline(room: Room): void {
   }
 
   stepPirates(room);
+  stepWings(room);
+  stepBoss(room);
   regrowOre(room);
   stepWrecks(room);
   if (room.killFeed.length) room.killFeed = room.killFeed.filter(k => Date.now() - k.time < 8000);
@@ -200,10 +222,13 @@ function interact(p: Player, room: Room): void {
     p.fuel = 100;
     p.flaresLeft = p.maxFlares;
     crewOf(p, room).forEach((g: Player) => { g.docked = true; });
+    setWingsDocked(p, room, true);
     return;
   }
-  const atGate = def.gates.some((g: ZoneGate) => Math.hypot(g.x - p.x, g.y - p.y) < CFG.ONLINE.GATE_RANGE);
-  if (atGate && !p.jumpTicks) p.jumpTicks = CFG.ONLINE.JUMP_TICKS;
+  const gate: ZoneGate | undefined = def.gates.find((g: ZoneGate) => Math.hypot(g.x - p.x, g.y - p.y) < CFG.ONLINE.GATE_RANGE);
+  const minLevel = gate ? ZONES[gate.to].minLevel ?? 1 : 1;
+  if (p.online!.level < minLevel) { notifyPlayer(p.id, "online.gateLocked", { n: minLevel }); return; }
+  if (gate && !p.jumpTicks) p.jumpTicks = CFG.ONLINE.JUMP_TICKS;
 }
 
 // Dejar la nave de otro. En la estación se vuelve a la nave propia; en vuelo, una
@@ -243,7 +268,10 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
 
   if (msg.type === "online") {
     if (p.dead) return true;
-    if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
+    if (msg.action === "groupInvite") groups.invite(p, String(msg.id));
+    else if (msg.action === "groupAccept") groups.accept(p);
+    else if (msg.action === "groupLeave") groups.leave(p);
+    else if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
     else if (msg.action === "weapons") p.weaponsFree = !!msg.on;
     else if (msg.action === "interact") { if (!p.docked) interact(p, room); }
     else if (p.docked) stationAction(p, room, msg);
@@ -252,6 +280,7 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
 
   if (ROOM_ONLY.has(msg.type)) return true;
   if (p.docked && SHIP_CONTROLS.has(msg.type)) return true;
+  if (msg.type === "special" && useAbility(p, room)) return true;
   if (msg.type === "shoot" && CFG.SHIP_TYPES[p.shipType]?.noGun) return true;
   return false;
 }

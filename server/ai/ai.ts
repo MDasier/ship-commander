@@ -257,16 +257,19 @@ function detectRange(enemy: Player, room: Room): number {
 // ─────────────────────────────────────────────────────────────
 
 function computeBotAI(bot: Player, room: Room): void {
+  // Bots con comportamiento propio (jefe, compañeros contratados)
+  if (bot.brain) { bot.brain(bot, room); return; }
 
   const target = room.players[bot.currentTargetId as string];
 
-  if (!target || target.dead || target.docked || target.sheltered || Math.random() < 0.008) {
+  if (!target || target.dead || target.docked || target.sheltered || (target.inLair && !bot.minion) || Math.random() < 0.008) {
     let best = Infinity;
     let newT: Player | null = null;
 
     for (const q of Object.values(room.players)) {
-      if (q.dead || q.team === bot.team || q.pilotingFor || q.isBot || q.docked || q.sheltered) continue;
-      const d = Math.hypot(q.x - bot.x, q.y - bot.y);
+      if (q.dead || q.team === bot.team || q.pilotingFor || (q.isBot && !q.wingOf) || q.docked || q.sheltered || (q.inLair && !bot.minion)) continue;
+      // La amenaza acumulada acerca al objetivo: 100 puntos valen por 1000 px de ventaja
+      const d = Math.hypot(q.x - bot.x, q.y - bot.y) - (bot.threat?.[q.id] ?? 0) * 10;
       if (d < best) {
         best = d;
         newT = q;
@@ -275,6 +278,10 @@ function computeBotAI(bot: Player, room: Room): void {
 
     bot.currentTargetId = newT ? newT.id : null;
   }
+
+  // Provocado por un tanque: solo tiene ojos para él
+  const taunter = (bot.tauntTicks ?? 0) > 0 ? room.players[bot.tauntedBy as string] : null;
+  if (taunter && !taunter.dead) bot.currentTargetId = taunter.id;
 
   const enemy = room.players[bot.currentTargetId as string];
 
@@ -291,11 +298,31 @@ function computeBotAI(bot: Player, room: Room): void {
     return;
   }
 
+  fight(bot, enemy, room, detectRange(enemy, room));
+}
+
+// Vuela hacia un punto y se queda en él, a la velocidad de `lead` si se le da.
+function steerTo(bot: Player, x: number, y: number, lead: Player | null = null): void {
+  const d = Math.hypot(x - bot.x, y - bot.y);
+  // Corrige la deriva: apunta a donde hay que estar menos la velocidad que sobra
+  const rvx = bot.vx - (lead?.vx ?? 0), rvy = bot.vy - (lead?.vy ?? 0);
+  const ax = x - bot.x - rvx * 22, ay = y - bot.y - rvy * 22;
+  const push = Math.hypot(ax, ay) > 70;
+  bot.input = {
+    targetAngle: push ? Math.atan2(ay, ax) : (lead?.angle ?? bot.angle),
+    thrust: push,
+    // Con el jefe en marcha no se frena: se mantiene la inercia
+    inertiaDamp: d < 60 && Math.hypot(lead?.vx ?? 0, lead?.vy ?? 0) < 1,
+  };
+}
+
+// Pelea contra `enemy` si está a menos de `engageRange`; si no, patrulla.
+function fight(bot: Player, enemy: Player, room: Room, engageRange: number): void {
   const dist = Math.hypot(enemy.x - bot.x, enemy.y - bot.y) || 1;
 
   // ── MODE FSM ─────────────────────────────
   if (botHealthFrac(bot) < (CFG.AI_REGROUP_HEALTH_FRAC ?? 0.35)) bot.mode = "retreat";
-  else if (dist < detectRange(enemy, room)) bot.mode = "engage";
+  else if (dist < engageRange) bot.mode = "engage";
   else bot.mode = "patrol";
 
   // ── PATROL ───────────────────────────────
@@ -462,5 +489,7 @@ module.exports = {
   botDeployFlare,
   steerAroundAsteroids,
   botPatrolFormation,
+  steerTo,
+  fight,
   computeBotAI,
 };

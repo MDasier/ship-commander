@@ -10,13 +10,14 @@ const { rankOf } = require("./catalog.ts");
 const { rank, addRep, addXp, cargoUsed } = require("./profile.ts");
 
 const MAX_ACTIVE = 3;
-const BOARD_SIZE = 6;
+const BOARD_SIZE = 9;
 const TARGETS = ["Kess Varr", "Dray Holt", "Mirek Sol", "Nox Adair", "Silas Crane", "Ria Thorne", "Juno Black", "Cade Rusk"];
 
 const pickOne = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 const between = (a: number, b: number): number => Math.round(a + Math.random() * (b - a));
 const stationZones = (): string[] => Object.keys(ZONES).filter(z => ZONES[z].station);
-const lawless = (): string[] => Object.keys(ZONES).filter(z => ZONES[z].pirates);
+// El Veil queda fuera de los encargos corrientes: es para pilotos con nivel
+const lawless = (): string[] => Object.keys(ZONES).filter(z => ZONES[z].pirates && !ZONES[z].minLevel);
 
 type Draft = Omit<Mission, "id" | "faction" | "tier" | "have" | "rep" | "xp">;
 
@@ -29,6 +30,10 @@ const GENERATORS: Record<string, { faction: string; make: (tier: number, from: s
       const need = between(12, 24);
       return { type: "deliver", item: ore, need, credits: Math.round(need * CFG.ONLINE.ORES[ore].price * 1.6 + 120 * tier) };
     },
+  },
+  boss: {
+    faction: "watch",
+    make: () => ({ type: "boss", need: 1, zone: "veil", target: "Varga the Hollow", credits: 5000 }),
   },
   salvage: {
     faction: "drifters",
@@ -50,6 +55,14 @@ const GENERATORS: Record<string, { faction: string; make: (tier: number, from: s
     make(tier) {
       const need = [2, 4, 7][tier - 1];
       return { type: "hunt", need, zone: pickOne(lawless()), credits: need * 210 };
+    },
+  },
+  assault: {
+    faction: "watch",
+    make(tier) {
+      const zone = pickOne(lawless());
+      const spot = pickOne(ZONES[zone].fields) as { x: number; y: number };
+      return { type: "assault", need: tier + 1, zone, credits: [1300, 2400, 4200][tier - 1], x: Math.round(spot.x), y: Math.round(spot.y) };
     },
   },
   bounty: {
@@ -79,7 +92,8 @@ function makeMission(p: Player, type: string, from: string): Mission {
 }
 
 function refreshBoard(p: Player, zoneId: string): void {
-  const types = Object.keys(GENERATORS);
+  // La Watch solo encarga al jefe a quien ya conoce
+  const types = Object.keys(GENERATORS).filter(t => t !== "boss" || rank(p, "watch") >= 1);
   // Uno de cada tipo y el resto al azar, sin pasar de dos iguales
   const list = [...types];
   while (list.length < BOARD_SIZE) {
@@ -156,6 +170,10 @@ function onKill(p: Player, bot: Player, zoneId: string): void {
   }
 }
 
+function onBoss(p: Player): void {
+  for (const m of p.online?.missions ?? []) if (m.type === "boss") advance(p, m);
+}
+
 // La carga se pierde al morir: los transportes en curso fracasan.
 function onCargoLost(p: Player): void {
   const prof = p.online!;
@@ -169,5 +187,5 @@ const missionInfo = (p: Player, zoneId: string) => p.online!.missions.map(m => (
 }));
 
 module.exports = {
-  ensureBoard, acceptMission, dropMission, claimMission, onKill, onCargoLost, missionInfo, rankOf,
+  ensureBoard, acceptMission, dropMission, claimMission, onKill, onBoss, advance, onCargoLost, missionInfo, rankOf,
 };

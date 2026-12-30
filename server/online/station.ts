@@ -6,6 +6,8 @@ const { notifyPlayer } = require("../net/broadcast.ts");
 const { ZONES } = require("./zones.ts");
 const { crewOf, canBoard, board, unseat, crewInfo } = require("./crew.ts");
 const { wantedList } = require("./law.ts");
+const { ROLES, wingsOf, hire, dismiss, setWingsDocked } = require("./wings.ts");
+const { pilots, members } = require("./groups.ts");
 const { ensureBoard, acceptMission, dropMission, claimMission, missionInfo } = require("./missions.ts");
 const {
   ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, shipPrice, recoverPrice, repairPrice,
@@ -46,6 +48,7 @@ function stationAction(p: Player, room: Room, msg: any): void {
       p.cargoFullWarned = false;
       p.y += 170;
       crewOf(p, room).forEach((g: Player) => { g.docked = false; });
+      setWingsDocked(p, room, false);
       return;
 
     case "board": {
@@ -61,6 +64,15 @@ function stationAction(p: Player, room: Room, msg: any): void {
       if (g) { unseat(g, room); notifyPlayer(g.id, "online.kicked"); }
       return;
     }
+
+    case "hire":
+      if (prof.credits < O.WING_PRICE) return;
+      if (hire(p, room, id)) prof.credits -= O.WING_PRICE;
+      return;
+
+    case "dismiss":
+      dismiss(p, room, id);
+      return;
 
     case "sell":
       sell(p, zoneId, id);
@@ -130,6 +142,12 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
     ...crewInfo(p, room),
     missions: missionInfo(p, zoneId),
     wanted: wantedList(),
+    wings: wingsOf(p, room).map((b: Player) => ({ id: b.id, name: b.name, role: b.role, shipType: b.shipType })),
+    hire: { roles: Object.keys(ROLES), price: O.WING_PRICE, max: O.MAX_WINGS },
+    group: members(p).filter((m: Player) => m !== p).map((m: Player) => ({ id: m.id, name: m.name })),
+    invite: p.groupInvite?.name ?? null,
+    pilots: pilots().filter((o: Player) => o !== p && !(p.groupId && o.groupId === p.groupId)).slice(0, 20)
+      .map((o: Player) => ({ id: o.id, name: o.name, level: o.online?.level ?? 1 })),
     points: freePoints(p),
     respec: O.RESPEC_PRICE,
     repair: repairPrice(p),

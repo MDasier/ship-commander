@@ -12,7 +12,7 @@ import { bindingText } from "../controls";
 import { i18nt } from "../../i18n.js";
 import { forEachParticle } from "../../particles.js";
 import { getAsteroidProps } from "./world";
-import { ORE_COLORS, cargoUsed, drawOreVeins, eachChunk, paintGate, paintStation } from "./online";
+import { ORE_COLORS, beamColor, cargoUsed, drawOreVeins, eachChunk, paintGate, paintStation } from "./online";
 
 const TAU = Math.PI * 2;
 const FONT = "'Courier New', monospace";
@@ -336,7 +336,7 @@ function drawProjectiles() {
   for (const m of S.mines) { const p = project(m.x, m.y); if (p) glow(p, 12, teamCol(m.team), 0.6 + 0.4 * Math.sin(performance.now() / 120)); }
   for (const e of S.empPulses) {
     const p = project(e.x, e.y);
-    if (p) glow(p, e.r * (1 - e.life / e.maxLife), e.blast ? "#ffaa55" : "#ff5566", 0.6 * (e.life / e.maxLife));
+    if (p) glow(p, e.r * (1 - e.life / e.maxLife), e.kind === "heal" ? "#3dffa0" : e.kind === "taunt" ? "#ffc619" : e.blast ? "#ffaa55" : "#ff5566", 0.6 * (e.life / e.maxLife));
   }
   forEachParticle(pt => {
     pt.h ??= Math.random() * 2 - 1;              // altura propia para que la nube tenga volumen
@@ -354,7 +354,11 @@ function drawOtherLasers() {
   ctx.globalCompositeOperation = "lighter";
   for (const p of Object.values(S.players)) {
     if (!p.mineBeam || p.id === S.myId || p.dead) continue;
-    line3(p.x, p.y, 0, p.mineBeam.x, p.mineBeam.y, 0, 4, "rgba(255,150,70,0.8)");
+    line3(p.x, p.y, 0, p.mineBeam.x, p.mineBeam.y, 0, 4, `rgba(${beamColor(p.mineBeam, 0.4)},0.8)`);
+  }
+  // Rayo que prepara el jefe: la franja roja es por donde va a pasar
+  for (const p of Object.values(S.players)) {
+    if (p.windup > 0) line3(p.x, p.y, 0, p.x + Math.cos(p.windupAngle) * 950, p.y + Math.sin(p.windupAngle) * 950, 0, 40, "rgba(255,50,80,0.45)");
   }
   ctx.globalCompositeOperation = "source-over";
 }
@@ -364,7 +368,7 @@ function drawOwnLaser(me) {
   const now = performance.now(), heat = me.mineHeat ?? 0;
   // El impacto siempre está en la línea de tiro: se dibuja en la mira, a su distancia
   const depth = Math.max(40, Math.hypot(me.mineBeam.x - cam.x, me.mineBeam.y - cam.y));
-  const tx = cam.cx, ty = cam.cy, hot = `255,${Math.round(190 - heat * 130)},${Math.round(90 - heat * 60)}`;
+  const tx = cam.cx, ty = cam.cy, hot = beamColor(me.mineBeam, heat);
   ctx.save();
   ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
   for (const side of [-1, 1]) {

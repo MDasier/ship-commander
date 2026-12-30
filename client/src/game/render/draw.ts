@@ -17,7 +17,7 @@ import { drawWorldBounds, drawGrid, drawpingEffect, drawAsteroids, clearAsteroid
 import { drawShip, drawVelocityVector, drawBullets, drawBeams, drawEmpPulses, drawMines, drawMissiles, drawFlares } from "./entities";
 import { drawWaveHud, drawMineTimers, updateUI, drawRadar, drawWarningOverlay, updateTimer, updateHUD } from "./hud";
 import { isSheltered, losBlocked } from "./sensors";
-import { drawZoneStructures, drawMining, drawOnlineHud, updateMining } from "./online";
+import { drawZoneFog, drawZoneStructures, drawMining, drawOnlineHud, drawRoleMarks, updateMining } from "./online";
 import { drawCockpitHint, drawCockpitView, updateCockpit } from "./cockpit";
 
 // Re-export para que game.ts mantenga sus imports actuales.
@@ -114,6 +114,7 @@ function drawTopDown(camX, camY) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   drawStars(ctx, camX, camY);
+  drawZoneFog(camX, camY);
   drawWorldBounds(camX, camY);
   drawGrid(camX, camY);
   drawAsteroids(camX, camY, false); // z=0 y z=-1 (debajo de las naves)
@@ -125,6 +126,7 @@ function drawTopDown(camX, camY) {
   Object.values(S.players).forEach(p => drawShip(p, camX, camY));
 
   drawMining(camX, camY);
+  drawRoleMarks(camX, camY);
   drawParticles(ctx, camX, camY);
   drawBullets(camX, camY);
   drawBeams(camX, camY);

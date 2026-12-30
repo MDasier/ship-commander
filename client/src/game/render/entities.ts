@@ -557,7 +557,7 @@ function drawEmpPulses(camX, camY) {
     const frac = Math.max(0, (e.life ?? 0) / (e.maxLife || 1));
     const prog = 1 - frac;                 // 0→1 a medida que se expande
     const radius = e.r * prog;
-    const col = e.blast ? "255,150,40" : "255,40,60";
+    const col = e.kind === "heal" ? "60,255,160" : e.kind === "taunt" ? "255,198,25" : e.blast ? "255,150,40" : "255,40,60";
     ctx.save();
     // Anillo de choque
     ctx.globalAlpha = frac * 0.8;
@@ -570,7 +570,7 @@ function drawEmpPulses(camX, camY) {
     ctx.beginPath(); ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2); ctx.fill();
     // Chispas radiales
     ctx.globalAlpha = frac * 0.7;
-    ctx.strokeStyle = e.blast ? "#ffddaa" : "#ff8899";
+    ctx.strokeStyle = e.kind ? `rgba(${col},1)` : e.blast ? "#ffddaa" : "#ff8899";
     ctx.lineWidth = 1.4;
     for (let k = 0; k < 8; k++) {
       const ang = (k / 8) * Math.PI * 2 + prog;

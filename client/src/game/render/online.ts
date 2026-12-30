@@ -190,6 +190,10 @@ let lastCargo = 0;
 
 export const cargoUsed = me => Object.values(me?.online?.cargo ?? {}).reduce((s, n) => s + n, 0);
 
+// Color del rayo: naranja que enrojece con el calor, o verde si repara.
+export const beamColor = (beam, heat) =>
+  beam.kind === "repair" ? "70,255,160" : `255,${Math.round(190 - heat * 130)},${Math.round(90 - heat * 60)}`;
+
 function targetOre(x, y) {
   if (S.wrecks.some(w => Math.hypot(w.x - x, w.y - y) < 44)) return ORE_COLORS.scrap;
   const a = S.asteroids.find(o => o.z === 0 && Math.hypot(o.x - x, o.y - y) < o.r + 6);
@@ -211,7 +215,7 @@ export function updateMining() {
   const now = performance.now();
   const me = getMe();
   for (const p of Object.values(S.players)) {
-    if (p.dead || !p.mineBeam?.hit || Math.random() > 0.7) continue;
+    if (p.dead || !p.mineBeam?.hit || p.mineBeam.kind === "repair" || Math.random() > 0.7) continue;
     spawnOreSpark(p.mineBeam.x, p.mineBeam.y, p.angle + Math.PI, targetOre(p.mineBeam.x, p.mineBeam.y) || "#8a8f99");
   }
   // Cada unidad extraída es un fragmento que viaja del impacto a la nave
@@ -233,7 +237,7 @@ export function drawMining(camX, camY) {
     const heat = p.id === S.myId ? (p.mineHeat ?? 0) : 0.5;
     const from = worldToScreen(p.x + Math.cos(p.angle) * 34, p.y + Math.sin(p.angle) * 34, camX, camY);
     const to = worldToScreen(p.mineBeam.x, p.mineBeam.y, camX, camY);
-    const hot = `255,${Math.round(190 - heat * 130)},${Math.round(90 - heat * 60)}`;
+    const hot = beamColor(p.mineBeam, heat);
     const flick = 0.75 + 0.25 * Math.sin(now / 28);
 
     ctx.save();
@@ -296,6 +300,7 @@ function drawWaypoint(target, label, color, me, camX, camY) {
 
 // Medidor de calor junto a la nave, con la franja óptima marcada.
 function drawHeatGauge(me) {
+  if (S.shipMeta?.[me.shipType]?.tool === "repair") return;
   const heat = Math.min(1, me.mineHeat ?? 0);
   if (heat <= 0.01 && !me.mineBeam && !me.mineLock) return;
   const [lo, hi] = S.online.catalog.sweet;
@@ -352,6 +357,92 @@ function drawOrePrices() {
     ctx.fillStyle = ORE_COLORS[ore] || "#fff"; ctx.fillRect(x, y - 9, 9, 9);
     text(i18nt(`ore.${ore}`), x + 18, y, "#d9d9d9", `14px ${FONT}`, "left");
     text(`${price} cr`, x + 150, y, "#ffc619", `14px ${FONT}`, "right");
+  }
+}
+
+// ── Grupo, jefe y avisos ─────────────────────────────────────
+
+// Marcos de vida de compañeros contratados y del grupo (lo que mira un sanador).
+function drawParty(me, top) {
+  let y = top;
+  const x = 24, w = 190;
+  for (const m of me.party ?? []) {
+    const frac = Math.max(0, m.hp / m.maxHp);
+    ctx.globalAlpha = m.away ? 0.45 : 1;
+    ctx.fillStyle = "rgba(8,10,18,0.7)"; ctx.fillRect(x - 6, y - 15, w + 12, 40);
+    text(m.name, x, y, m.dead ? "#ff5a5a" : "#e8e8ee", `bold 13px ${FONT}`, "left");
+    text(m.away ? i18nt("group.away") : m.dead ? "✕" : `${m.hp}`, x + w, y, "#b9bbbe", `13px ${FONT}`, "right");
+    ctx.fillStyle = "#aaddff"; ctx.fillRect(x, y + 6, w * (m.maxShield ? m.shield / m.maxShield : 0), 4);
+    ctx.fillStyle = "#1b2230"; ctx.fillRect(x, y + 12, w, 7);
+    ctx.fillStyle = frac > 0.5 ? "#29cc7a" : frac > 0.25 ? "#ffaa00" : "#ff3355"; ctx.fillRect(x, y + 12, w * frac, 7);
+    ctx.globalAlpha = 1;
+    y += 48;
+  }
+}
+
+function drawBossBar() {
+  const b = Object.values(S.players).find(p => p.boss && !p.dead);
+  if (!b) return;
+  const w = Math.min(620, canvas.width * 0.42), x = canvas.width / 2 - w / 2, y = 112;
+  text(b.name, canvas.width / 2, y - 8, "#ff8a94", `bold 17px ${FONT}`);
+  ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(x - 3, y - 1, w + 6, 22);
+  ctx.fillStyle = "#aaddff"; ctx.fillRect(x, y + 1, w * Math.max(0, (b.shield || 0) / (b.maxShield || 1)), 4);
+  const g = ctx.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, "#8e1530"); g.addColorStop(1, "#ff4560");
+  ctx.fillStyle = g; ctx.fillRect(x, y + 7, w * Math.max(0, b.hp / b.maxHp), 11);
+  // Marcas de cambio de fase
+  ctx.fillStyle = "#fff";
+  for (const f of [0.33, 0.66]) ctx.fillRect(x + w * f - 1, y + 5, 2, 15);
+}
+
+// Aviso grande y breve para toda la zona (fases del jefe, eventos).
+function drawBanner() {
+  const b = S.banner;
+  const t = b ? performance.now() - b.at : Infinity;
+  if (t > 4500) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, t / 250, (4500 - t) / 700);
+  const color = b.tone === "good" ? "#5cf0a5" : b.tone === "danger" ? "#ff5a6a" : "#ffc619";
+  ctx.shadowColor = color; ctx.shadowBlur = 22;
+  text(i18nt(b.key, b.vars), canvas.width / 2, canvas.height * 0.27, color, `bold 32px ${FONT}`);
+  ctx.shadowBlur = 0;
+  if (i18nt(`${b.key}.sub`) !== `${b.key}.sub`) text(i18nt(`${b.key}.sub`, b.vars), canvas.width / 2, canvas.height * 0.27 + 30, "#e8e8ee", `16px ${FONT}`);
+  ctx.restore();
+}
+
+// Marcas de rol sobre las naves: escudo del tanque provocando y rayo que prepara el jefe.
+export function drawRoleMarks(camX, camY) {
+  if (!S.online) return;
+  const now = performance.now();
+  for (const p of Object.values(S.players)) {
+    if (p.dead) continue;
+    const pos = worldToScreen(p.x, p.y, camX, camY);
+    if (p.guardTicks > 0) {
+      ctx.strokeStyle = `rgba(255,198,25,${0.5 + 0.3 * Math.sin(now / 90)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, 58, 0, TAU); ctx.stroke();
+    }
+    if (p.windup > 0) {
+      const f = 1 - p.windup / 96, len = 950;
+      ctx.save();
+      ctx.translate(pos.x, pos.y); ctx.rotate(p.windupAngle);
+      ctx.fillStyle = `rgba(255,50,80,${0.12 + f * 0.25})`; ctx.fillRect(90, -26, len, 52);
+      ctx.fillStyle = `rgba(255,120,140,${0.4 + f * 0.5})`; ctx.fillRect(90, -26 * (1 - f), len, 52 * (1 - f) + 2);
+      ctx.restore();
+    }
+  }
+}
+
+// Niebla del Veil.
+export function drawZoneFog(camX, camY) {
+  if (S.online?.zone.id !== "veil") return;
+  const now = performance.now();
+  for (let i = 0; i < 5; i++) {
+    const x = canvas.width * (0.5 + 0.55 * Math.sin(i * 2.1 + now / 40000)) - (camX * 0.12) % 300;
+    const y = canvas.height * (0.5 + 0.5 * Math.cos(i * 1.7 + now / 52000)) - (camY * 0.12) % 300;
+    const r = canvas.width * 0.42;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, i % 2 ? "rgba(120,50,170,0.16)" : "rgba(40,90,160,0.14)"); g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 }
 
@@ -416,6 +507,8 @@ export function drawOnlineHud(camX, camY) {
   drawJumpEffects(myShip());
   if (!me) { ctx.restore(); return; }
 
+  drawBossBar();
+  drawBanner();
   text(i18nt(`zone.${zone.id}`).toUpperCase(), cx, 36, "#d9d9d9", `bold 18px ${FONT}`);
   text(i18nt(zone.safe ? "online.safe" : "online.lawless"), cx, 56, zone.safe ? "#29cc7a" : "#ff5a5a", `13px ${FONT}`);
   text(`${(me.online?.credits ?? 0).toLocaleString()} cr`, canvas.width - 28, 36, "#ffc619", `bold 18px ${FONT}`, "right");
@@ -432,6 +525,9 @@ export function drawOnlineHud(camX, camY) {
     drawMissionWaypoints(me, camX, camY);
     drawTracker(me);
     zone.gates.forEach(g => drawWaypoint(g, i18nt(`zone.${g.to}`), "#6fa8ff", me, camX, camY));
+    if (zone.lair) drawWaypoint(zone.lair, "Varga", "#ff5a6a", me, camX, camY);
+    const showsPrices = !S.cockpitOn && !me.pilotingFor && ["mine", "salvage"].includes(S.shipMeta?.[me.shipType]?.tool);
+    drawParty(me, showsPrices ? 384 : S.cockpitOn ? 120 : 290);
 
     const key = bindingText("interact");
     const dist = o => Math.hypot(o.x - me.x, o.y - me.y);
@@ -440,6 +536,7 @@ export function drawOnlineHud(camX, camY) {
     if (myShip().jumpTicks) prompt = i18nt("online.jumping");
     else if (me.pilotingFor) prompt = null;      // atracar y saltar lo decide el piloto
     else if (zone.station && dist(zone.station) < catalog.dockRange) prompt = `[${key}] ${i18nt("online.dock")}`;
+    else if (gate && (me.online?.level ?? 1) < gate.min) prompt = i18nt("online.gateLocked", { n: gate.min });
     else if (gate) prompt = `[${key}] ${i18nt("online.jumpTo", { zone: i18nt(`zone.${gate.to}`) })}`;
     if (prompt) {
       const y = canvas.height / 2 + 120;

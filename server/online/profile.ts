@@ -12,7 +12,7 @@ const STARTER_SHIPS = ["miner", "fighter"];
 function ensureProfile(p: Player): OnlineProfile {
   if (!p.online) {
     p.online = {
-      // La variable de entorno sirve para probar sin tener que ganar los créditos antes
+      // Las variables de entorno sirven para probar sin tener que progresar antes
       credits: Number(process.env.ONLINE_START_CREDITS) || CFG.ONLINE.START_CREDITS,
       ship: STARTER_SHIPS[0],
       owned: [...STARTER_SHIPS],
@@ -20,7 +20,7 @@ function ensureProfile(p: Player): OnlineProfile {
       lost: {},
       cargo: {},
       rep: Object.fromEntries(Object.keys(FACTIONS).map(f => [f, 0])),
-      level: 1,
+      level: Number(process.env.ONLINE_START_LEVEL) || 1,
       xp: 0,
       talents: {},
       missions: [],
@@ -107,6 +107,8 @@ function applyOnlineStats(p: Player): void {
   p.missileCooldownBase = Math.round((p.missileCooldownBase ?? 0) * (1 - talentBonus(p, "loader")));
   p.threatMult   = t("presence");
   p.repairMult   = t("nanites");
+  p.reachMult    = t("reach");
+  p.overcharge   = talentBonus(p, "overcharge");
 
   p.cargoMax   = Math.round((ship.cargo ?? 0) * upgradeMult(p, "cargo") * t("hold"));
   p.mineRate   = CFG.ONLINE.MINING_RATE * upgradeMult(p, "laser") * t("drill");

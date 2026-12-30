@@ -274,6 +274,26 @@ const DEFAULTS = {
       shieldRegenDelay: 4,
       collider: { front: 26, rear: -26, radius: 20 },
     },
+    medic: {
+      label: "Mender",
+      desc: "Sanadora · Rayo y pulso de reparación · Sin cañón",
+      onlineOnly: true,
+      tool: "repair",
+      noGun: true,
+      maxHp: 240,
+      thrustMult: 0.95,
+      turnMult: 1.0,
+      dragVal: null,
+      fuelRegenMult: 2.2,
+      maxMissiles: 0,
+      missileCooldown: 200,
+      radarSignature: 1300,
+      maxFlares: 12,
+      maxShield: 160,
+      shieldRegenRate: 10,
+      shieldRegenDelay: 4,
+      collider: { front: 24, rear: -28, radius: 26 },
+    },
     hauler: {
       label: "Mule",
       desc: "Carguero · Bodega enorme · Cañón ligero",
@@ -336,7 +356,23 @@ const DEFAULTS = {
       shield: { price: 450, max: 3, step: 0.3 },
       engine: { price: 600, max: 3, step: 0.15 },
     },
-    SHIP_PRICES: { salvager: 2500, hauler: 3500, interceptor: 4000, gunship: 6000, bomber: 9000, emp: 12000, capital: 30000 },
+    SHIP_PRICES: { salvager: 2500, hauler: 3500, interceptor: 4000, medic: 5000, gunship: 6000, bomber: 9000, emp: 12000, capital: 30000 },
+    // Roles: reparación, provocación y compañeros contratados
+    REPAIR_RANGE: 460,
+    REPAIR_RATE: 34,             // puntos/s del rayo de la Mender
+    PULSE_RANGE: 520,
+    PULSE_HEAL: 90,
+    PULSE_COOLDOWN: 1200,        // ticks (20s)
+    PROVOKE_RANGE: 1100,
+    PROVOKE_TICKS: 480,          // 8s provocando de cada 14s
+    PROVOKE_COOLDOWN: 840,
+    WING_PRICE: 900,
+    MAX_WINGS: 2,
+    SHARE_RANGE: 4000,           // distancia a la que el grupo comparte una baja
+    BOSS: {
+      HP: 5500, SHIELD: 1200, LEASH: 2600, BULLET_SPEED: 13, BULLET_DAMAGE: 13,
+      CREDITS: 2500, XP: 600, REP: 60, RESPAWN_MS: 480000,
+    },
     // Restos de naves
     WRECK_LIFE_MS: 240000,
     DERELICTS: 5,                // pecios que hay siempre a la deriva en cada zona sin ley

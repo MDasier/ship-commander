@@ -65,6 +65,7 @@ interface Mission {
   target?: string;     // nombre del objetivo
   x?: number;
   y?: number;
+  wave?: number;       // asalto: oleada en curso
 }
 
 // Progreso del piloto en el modo Online (server/online/profile.ts).
@@ -156,6 +157,7 @@ interface EmpPulse {
   life: number;
   maxLife: number;
   blast?: boolean;
+  kind?: "heal" | "taunt";     // habilidades de rol del modo Online
 }
 
 interface Flare {
@@ -285,6 +287,30 @@ interface Player {
   threatMult?: number;
   repairMult?: number;
   heatMult?: number;
+  reachMult?: number;
+  overcharge?: number;
+  healXp?: number;
+  // Roles y grupo
+  abilityCd?: number;
+  guardTicks?: number;         // recibe la mitad de daño
+  boostTicks?: number;         // hace más daño (boostMult)
+  boostMult?: number;
+  groupId?: string | null;
+  groupInvite?: { from: string; name: string } | null;
+  // Bots con papel propio
+  brain?: (bot: Player, room: Room) => void;
+  threat?: Record<string, number>;
+  tauntedBy?: string;
+  tauntTicks?: number;
+  wingOf?: string;             // compañero contratado por este piloto
+  role?: string;
+  inLair?: boolean;            // en la guarida del jefe
+  minion?: boolean;            // refuerzo de un jefe
+  boss?: boolean;
+  bossPhase?: number;
+  bossClock?: Record<string, number>;
+  windup?: number;             // ticks hasta el ataque anunciado
+  windupAngle?: number;
   missionId?: string;          // bots: misión de la que es objetivo
   home?: Vec2 | null;          // bots: centro de su patrulla
   bountyPaid?: boolean;        // piratas: recompensa ya entregada
@@ -296,7 +322,7 @@ interface Player {
   mineProgress?: number;
   mineHeat?: number;           // 0..1
   mineLock?: number;           // ticks bloqueado tras una sobrecarga
-  mineBeam?: { x: number; y: number; hit: boolean } | null;
+  mineBeam?: { x: number; y: number; hit: boolean; kind?: string } | null;
 
   // Bots (IA)
   isBot?: boolean;
@@ -349,6 +375,7 @@ interface Room {
   wrecks?: Wreck[];
   ticksSinceSnapshot?: number;
   nextPirateAt?: number;
+  nextBossAt?: number;
 
   // Oleadas
   waveMode?: boolean;

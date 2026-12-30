@@ -169,6 +169,7 @@ function enterZone(data) {
   S.stateBuffer = []; S.players = {}; S.bullets = []; S.missiles = []; S.flares = [];
   S.deadIds = new Set(); S.targetId = null; S.clientDeadAt = null;
   S.zoneAt = performance.now();
+  S.banner = null;
   clearAsteroidCache();
   if (!S.inGame) beginGame();
 }
@@ -372,6 +373,8 @@ ws.onmessage = e => {
 
   // Progreso del piloto y datos de la estación: llegan aparte y solo cuando cambian
   if (data.type === "profile") S.profile = data;
+
+  if (data.type === "banner") S.banner = { ...data, at: performance.now() };
 
   // Mineral restante de un asteroide (los asteroides solo viajan enteros en "zone")
   if (data.type === "ore") {

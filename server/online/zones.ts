@@ -14,6 +14,10 @@ interface ZoneDef {
   market: Record<string, number>; // multiplicador de lo que paga aquí la estación
   oreMult: number;
   pirates: boolean;
+  pirateShips: string[];
+  pirateHp?: number;
+  minLevel?: number;              // nivel de piloto para poder entrar
+  lair?: Vec2;                    // guarida del jefe
 }
 
 const START_ZONE = "haven";
@@ -33,12 +37,13 @@ const ZONES: Record<string, ZoneDef> = {
     market: {},
     oreMult: 1,
     pirates: false,
+    pirateShips: [],
   },
   rift: {
     size: 18000,
     safe: false,
     station: { x: 9800, y: 5200 },     // Last Light, el puesto de los Drifters
-    gates: [{ x: 2600, y: 9000, to: "haven" }],
+    gates: [{ x: 2600, y: 9000, to: "haven" }, { x: 15800, y: 9400, to: "veil" }],
     fields: [
       { x: 5800, y: 6000, r: 1700, count: 24 },
       { x: 6200, y: 12600, r: 1800, count: 24 },
@@ -50,6 +55,27 @@ const ZONES: Record<string, ZoneDef> = {
     market: { ferrite: 1.35, cobalt: 1.1, heliox: 0.85, scrap: 1.2 },
     oreMult: 1.4,
     pirates: true,
+    pirateShips: ["fighter", "fighter", "interceptor"],
+  },
+  veil: {
+    size: 15000,
+    safe: false,
+    station: null,
+    minLevel: 4,
+    gates: [{ x: 2400, y: 7500, to: "rift" }],
+    fields: [
+      { x: 5200, y: 3400, r: 1500, count: 20 },
+      { x: 5600, y: 11800, r: 1500, count: 20 },
+      { x: 12600, y: 3000, r: 1300, count: 16 },
+      { x: 12800, y: 12200, r: 1300, count: 16 },
+    ],
+    ores: { cobalt: 3, heliox: 6 },
+    market: {},
+    oreMult: 1.8,
+    pirates: true,
+    pirateShips: ["fighter", "interceptor", "bomber"],
+    pirateHp: 1.4,
+    lair: { x: 11000, y: 7500 },
   },
 };
 
@@ -66,6 +92,7 @@ function pickOre(weights: Record<string, number>): string {
 // decorado de fondo o cobertura. Se deja libre el entorno de estación y puertas.
 function createFields(def: ZoneDef): Asteroid[] {
   const clear = [...def.gates.map(g => ({ x: g.x, y: g.y, r: 700 }))];
+  if (def.lair) clear.push({ ...def.lair, r: 1300 });
   if (def.station) clear.push({ ...def.station, r: 1000 });
 
   const list: Asteroid[] = [];

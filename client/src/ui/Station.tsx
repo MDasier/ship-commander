@@ -49,6 +49,7 @@ export default function Station() {
   const badges: Partial<Record<TabId, number>> = {
     missions: info.missions.filter((m) => m.claimable).length,
     pilot: info.points,
+    crew: info.invite ? 1 : 0,
   };
 
   return (

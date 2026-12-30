@@ -9,6 +9,7 @@ const { broadcastRoom, notifyPlayer } = require("../net/broadcast.ts");
 const { FPS } = require("../constants.ts");
 const { cargoUsed, addXp } = require("./profile.ts");
 const { harvestWreck, wreckLeft } = require("./wrecks.ts");
+const { heal, isAlly } = require("./abilities.ts");
 
 // Fuente de material alcanzada por el láser. `item` es null si está agotada.
 interface Source {
@@ -72,9 +73,27 @@ function aimAt(p: Player, room: Room, tool: string): Source | null {
   };
 }
 
+// Rayo de reparación: cura al aliado que haya delante. No se calienta ni gasta nada.
+function stepRepair(p: Player, room: Room): void {
+  p.mineBeam = null;
+  if (!p.mining || p.empDisabled) return;
+  const range = CFG.ONLINE.REPAIR_RANGE * (p.reachMult ?? 1);
+  const allies = Object.values(room.players).filter(q => q !== p && isAlly(p, q));
+  const hit = raycast(p, allies, () => 55, range);
+  const t = hit ? hit.t + 30 : range;
+  p.mineBeam = { x: p.x + Math.cos(p.angle) * t, y: p.y + Math.sin(p.angle) * t, hit: !!hit, kind: "repair" };
+  if (!hit) return;
+  const done = heal(p, hit.hit, CFG.ONLINE.REPAIR_RATE * (p.repairMult ?? 1) / FPS, room);
+  if ((p.overcharge ?? 0) > 0) { hit.hit.boostTicks = 2 * FPS; hit.hit.boostMult = 1 + p.overcharge!; }
+  if (!p.online) return;
+  p.healXp = (p.healXp ?? 0) + done / 30;
+  if (p.healXp >= 1) { addXp(p, Math.floor(p.healXp)); p.healXp %= 1; }
+}
+
 function stepTool(p: Player, room: Room): void {
   const O = CFG.ONLINE;
   const tool = CFG.SHIP_TYPES[p.shipType]?.tool;
+  if (tool === "repair") { stepRepair(p, room); return; }
   const heat = p.mineHeat ?? 0;
   p.mineBeam = null;
   if (tool !== "mine" && tool !== "salvage") return;
