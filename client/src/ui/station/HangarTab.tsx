@@ -5,12 +5,12 @@ import { ShipPreview } from "../ds";
 import { money, type TabProps } from "./types";
 
 // Naves, reparación, bodega y mejoras de la nave activa.
-export default function HangarTab({ me, prof, info, catalog, ships }: TabProps) {
+export default function HangarTab({ me, prof, info, catalog, ships, market, zone }: TabProps) {
   const { t } = useI18n();
   const type = me.shipType;
   const cargo = Object.entries(prof.cargo);
   const sellable = cargo.filter(([item]) => item !== "crate");
-  const cargoValue = sellable.reduce((s, [item, n]) => s + n * (info.prices[item] ?? 0), 0);
+  const cargoValue = sellable.reduce((s, [item]) => s + (info.cargoValue[item] ?? 0), 0);
   const used = cargo.reduce((s, [, n]) => s + n, 0);
   const mounted = prof.upgrades[type] ?? {};
   const forSale = Object.keys(info.ships).filter((id) => !prof.owned.includes(id));
@@ -97,12 +97,12 @@ export default function HangarTab({ me, prof, info, catalog, ships }: TabProps) 
               <span className="flex-1">
                 {t(`ore.${item}`)}{" "}
                 <span className="gs-hud-mono text-gs-grey-2">
-                  {item === "crate" ? n : `${n} × ${info.prices[item]}`}
+                  {item === "crate" ? n : `${n} × ${market[zone]?.[item]?.price}`}
                 </span>
               </span>
               {item !== "crate" && (
-                <button className="gs-btn min-h-9 px-3 py-1.5 text-[14px]" onClick={() => onlineSend("sell", { id: item })}>
-                  {t("online.sellOne")}
+                <button className="gs-btn min-h-9 px-3 py-1.5 text-[14px]" aria-label={`${t("online.sellOne")} ${t(`ore.${item}`)}`} onClick={() => onlineSend("sell", { id: item })}>
+                  {money(info.cargoValue[item] ?? 0)}
                 </button>
               )}
             </div>

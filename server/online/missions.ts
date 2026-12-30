@@ -9,6 +9,7 @@ const { ZONES } = require("./zones.ts");
 const { rankOf } = require("./catalog.ts");
 const { rank, addRep, addXp, cargoUsed } = require("./profile.ts");
 const { nextChapter } = require("./story.ts");
+const { bestPrice } = require("./market.ts");
 
 const MAX_ACTIVE = 3;
 const BOARD_SIZE = 9;
@@ -27,9 +28,9 @@ const GENERATORS: Record<string, { faction: string; make: (tier: number, from: s
   deliver: {
     faction: "deepcore",
     make(tier) {
-      const ore = ["ferrite", "cobalt", "heliox"][tier - 1];
+      const ore = pickOne([["ferrite", "silica"], ["cobalt", "titanite"], ["heliox", "umbrite"]][tier - 1]);
       const need = between(12, 24);
-      return { type: "deliver", item: ore, need, credits: Math.round(need * CFG.ONLINE.ORES[ore].price * 1.6 + 120 * tier) };
+      return { type: "deliver", item: ore, need, credits: Math.round(need * bestPrice(ore) * 1.35 + 120 * tier) };
     },
   },
   explore: {
@@ -48,7 +49,7 @@ const GENERATORS: Record<string, { faction: string; make: (tier: number, from: s
     make(tier) {
       const item = tier === 3 ? "parts" : "scrap";
       const need = [between(10, 16), between(22, 34), between(8, 12)][tier - 1];
-      return { type: "salvage", item, need, credits: Math.round(need * CFG.ONLINE.ORES[item].price * 1.6 + 120 * tier) };
+      return { type: "salvage", item, need, credits: Math.round(need * bestPrice(item) * 1.35 + 120 * tier) };
     },
   },
   haul: {

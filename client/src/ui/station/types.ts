@@ -24,12 +24,14 @@ export type StationInfo = {
   story: { next: { contact: string; mission: Mission } | null; total: number };
   logs: number;
   points: number; respec: number; repair: number; recover: number;
-  prices: Record<string, number>; ships: Record<string, number>; upgrades: Record<string, number>;
+  cargoValue: Record<string, number>; sources: Record<string, string[]>; ships: Record<string, number>; upgrades: Record<string, number>;
 };
+// Estación → mercancía → precio actual para este piloto.
+export type Market = Record<string, Record<string, { price: number; hot?: boolean; history?: number[] }>>;
 export type OnlineShip = ShipMeta & { cargo?: number };
 export type Pilot = {
   shipType: string; hp: number; maxHp: number; maxShield?: number; cargoMax?: number;
-  online?: Profile; station?: StationInfo | null;
+  online?: Profile; station?: StationInfo | null; market?: Market;
 };
 export type Talent = { tree: string; step: number; max: number; gate: number };
 export type Catalog = {
@@ -40,6 +42,7 @@ export type Catalog = {
 };
 export type TabProps = {
   me: Pilot; prof: Profile; info: StationInfo; catalog: Catalog; ships: Record<string, OnlineShip>;
+  market: Market; zone: string;
 };
 
 export const money = (n: number) => `${Math.round(n).toLocaleString()} cr`;

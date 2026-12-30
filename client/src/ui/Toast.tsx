@@ -12,8 +12,11 @@ export default function Toast() {
     let timer: ReturnType<typeof setTimeout>;
     const onNotice = (e: Event) => {
       const { key, vars } = (e as CustomEvent<{ key: string; vars?: Record<string, unknown> }>).detail;
-      // Las facciones viajan por id: se traducen antes de meterlas en la frase
-      const shown = vars?.faction ? { ...vars, faction: i18nt(`faction.${vars.faction}`) } : vars;
+      // Facciones, mercancías y estaciones viajan por id: se traducen antes de meterlas en la frase
+      const shown = { ...vars };
+      for (const [k, prefix] of [["faction", "faction"], ["item", "ore"], ["station", "station"]]) {
+        if (shown[k]) shown[k] = i18nt(`${prefix}.${shown[k]}`);
+      }
       setMsg({ id: Date.now(), text: i18nt(key, shown) });
       clearTimeout(timer);
       timer = setTimeout(() => setMsg(null), 5000);

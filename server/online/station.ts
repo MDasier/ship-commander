@@ -13,8 +13,9 @@ const { LOGS } = require("./explore.ts");
 const { ensureBoard, acceptMission, dropMission, claimMission, missionInfo } = require("./missions.ts");
 const {
   ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, shipPrice, recoverPrice, repairPrice,
-  sellPrice, learnTalent, freePoints,
+  learnTalent, freePoints,
 } = require("./profile.ts");
+const { valueOf, sellTo } = require("./market.ts");
 
 function pay(prof: OnlineProfile, price: number): boolean {
   if (!(price >= 0) || prof.credits < price) return false;
@@ -33,7 +34,7 @@ function sell(p: Player, zoneId: string, only: string): void {
   const prof = ensureProfile(p);
   for (const [item, n] of Object.entries(prof.cargo) as Array<[string, number]>) {
     if (item === "crate" || (only && item !== only)) continue;   // los contenedores son de una misión
-    prof.credits += n * sellPrice(p, item, ZONES[zoneId].market);
+    prof.credits += sellTo(p, zoneId, item, n);
     delete prof.cargo[item];
   }
 }
@@ -156,7 +157,10 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
     respec: O.RESPEC_PRICE,
     repair: repairPrice(p),
     recover: lost ? recoverPrice(p, lost) : 0,
-    prices: Object.fromEntries(Object.keys(O.ORES).map(o => [o, sellPrice(p, o, ZONES[zoneId].market)])),
+    // Lo que daría la estación por todo lo que se lleva de cada cosa
+    cargoValue: Object.fromEntries((Object.entries(p.online!.cargo) as Array<[string, number]>)
+      .filter(([item]) => item !== "crate").map(([item, n]) => [item, valueOf(p, zoneId, item, n)])),
+    sources: Object.fromEntries(Object.keys(ZONES).map(z => [z, Object.keys(ZONES[z].ores)])),
     ships: Object.fromEntries(Object.keys(O.SHIP_PRICES).map(s => [s, shipPrice(p, s)])),
     upgrades: Object.fromEntries(Object.keys(O.UPGRADES).map(u => [u, upgradePrice(p, u, upgradeLevel(p, u))])),
   };

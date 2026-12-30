@@ -11,7 +11,9 @@ import { missionStatus, missionTitle } from "../missions";
 import { spawnOreSpark } from "../../particles.js";
 import { setMiningSound } from "../../sounds.js";
 
-export const ORE_COLORS = { ferrite: "#e08a4a", cobalt: "#5aa2ff", heliox: "#ffe066", scrap: "#9aa7b5", parts: "#6ff0d0", crate: "#c9a26b" };
+export const ORE_COLORS = {
+  ferrite: "#e08a4a", silica: "#a8f0ff", cobalt: "#5aa2ff", titanite: "#ff6fae", heliox: "#ffe066", umbrite: "#b06bff",
+  scrap: "#9aa7b5", parts: "#6ff0d0", crate: "#c9a26b" };
 const SALVAGE = ["scrap", "parts"];
 const FONT = "'Courier New', monospace";
 const TAU = Math.PI * 2;
@@ -273,7 +275,7 @@ export function drawMining(camX, camY) {
     const from = worldToScreen(p.x + Math.cos(p.angle) * 34, p.y + Math.sin(p.angle) * 34, camX, camY);
     const to = worldToScreen(p.mineBeam.x, p.mineBeam.y, camX, camY);
     const hot = beamColor(p.mineBeam, heat);
-    const flick = 0.75 + 0.25 * Math.sin(now / 28);
+    const flick = (0.75 + 0.25 * Math.sin(now / 28)) * (p.id === S.myId && p.mineBeam.kind !== "repair" ? 0.45 + S.toolPower * 0.55 : 1);
 
     ctx.save();
     ctx.lineCap = "round";
@@ -338,7 +340,7 @@ function drawHeatGauge(me) {
   if (S.shipMeta?.[me.shipType]?.tool === "repair") return;
   const heat = Math.min(1, me.mineHeat ?? 0);
   if (heat <= 0.01 && !me.mineBeam && !me.mineLock) return;
-  const [lo, hi] = S.online.catalog.sweet;
+  const [lo, hi] = me.mineSweet ?? [0.5, 0.82];
   const h = 130, w = 12, x = canvas.width / 2 + (S.cockpitOn ? 190 : 74), top = canvas.height / 2 - h / 2;
   const inSweet = heat >= lo && heat <= hi;
   ctx.save();
@@ -348,9 +350,44 @@ function drawHeatGauge(me) {
   ctx.fillStyle = heat > hi ? "#ff4455" : inSweet ? "#29cc7a" : "#ffb347";
   ctx.fillRect(x + 3, top + h * (1 - heat), w - 6, h * heat);
   ctx.fillStyle = "#fff"; ctx.fillRect(x - 5, top + h * (1 - heat) - 1, w + 10, 2);
+  // Triángulo: dónde acabará el calor si no se toca la potencia
+  if (me.mineGoal != null) {
+    const gy = top + h * (1 - Math.min(1.06, me.mineGoal));
+    ctx.fillStyle = me.mineGoal >= 1 ? "#ff4455" : me.mineGoal >= lo && me.mineGoal <= hi ? "#29cc7a" : "#ffb347";
+    ctx.beginPath(); ctx.moveTo(x - 6, gy); ctx.lineTo(x - 17, gy - 7); ctx.lineTo(x - 17, gy + 7); ctx.closePath(); ctx.fill();
+  }
   ctx.restore();
   const label = me.mineLock ? "online.locked" : heat > hi ? "online.danger" : inSweet ? "online.sweet" : null;
   if (label) text(i18nt(label), x + 24, top + h * (1 - heat) + 5, me.mineLock || heat > hi ? "#ff6a64" : "#29cc7a", `bold 14px ${FONT}`, "left");
+}
+
+// Estado del láser y potencia, siempre a la vista en las naves de oficio.
+function drawPower(me, y) {
+  const tool = S.shipMeta?.[me.shipType]?.tool;
+  if (!tool) return;
+  const cx = canvas.width / 2, on = S.toolOn;
+  const state = i18nt(on ? "online.toolOn" : "online.toolOff");
+  if (tool === "repair") { text(state, cx, y, on ? "#46ffa0" : "#8f96a6", `14px ${FONT}`); return; }
+  const w = 160, x = cx - w / 2;
+  text(`${state} · ${i18nt("online.power")} ${Math.round(S.toolPower * 100)}%`, cx, y, on ? "#ffb347" : "#8f96a6", `14px ${FONT}`);
+  ctx.fillStyle = "rgba(255,255,255,0.14)"; ctx.fillRect(x, y + 7, w, 4);
+  ctx.fillStyle = on ? "#ffb347" : "#8f96a6"; ctx.fillRect(x, y + 7, w * S.toolPower, 4);
+}
+
+// Mejor precio conocido de una mercancía: { price, station, hot }.
+function bestQuote(item) {
+  let best = null;
+  for (const [station, items] of Object.entries(S.profile?.market ?? {})) {
+    const q = items[item];
+    if (q && q.price > (best?.price ?? 0)) best = { price: q.price, station, hot: q.hot };
+  }
+  return best ?? { price: S.online.catalog.ores[item]?.price ?? 0, station: null };
+}
+
+// Dureza de una roca en palabras: cuánta potencia va a pedir.
+function resistLabel(a) {
+  const r = (S.online.catalog.ores[a.ore]?.hard ?? 0.5) * (a.mass ?? 1);
+  return i18nt(r < 0.5 ? "rock.soft" : r < 0.85 ? "rock.medium" : "rock.hard");
 }
 
 // Asteroide con mineral que interesa ahora: el que se tiene delante o, si no, el más cercano.
@@ -371,14 +408,22 @@ function focusedOre(me) {
 function drawOreInfo(me, camX, camY) {
   const a = focusedOre(me);
   if (!a) return;
-  const price = S.online.catalog.ores[a.ore]?.price ?? 0;
+  const main = bestQuote(a.ore), mix = a.ore2 ? a.mix : 0;
+  const unit = main.price * (1 - mix) + (a.ore2 ? bestQuote(a.ore2).price * mix : 0);
+  const unstable = (S.online.catalog.ores[a.ore]?.unstable ?? 0) > 0.1;
   const pos = S.cockpitOn ? cockpitPoint(a.x, a.y) : worldToScreen(a.x, a.y, camX, camY);
   if (!pos) return;
-  const x = Math.max(120, Math.min(canvas.width - 120, pos.x));
-  const y = S.cockpitOn ? canvas.height * 0.2 : pos.y + a.r + 26;
-  ctx.fillStyle = "rgba(10,8,18,0.78)"; ctx.fillRect(x - 104, y - 18, 208, 44);
-  text(`${i18nt(`ore.${a.ore}`)} · ${price} cr`, x, y, ORE_COLORS[a.ore] || "#fff", `bold 15px ${FONT}`);
-  text(i18nt("online.rockValue", { n: a.oreLeft, value: (a.oreLeft * price).toLocaleString() }), x, y + 18, "#d9d9d9", `13px ${FONT}`);
+  // La ficha va al lado contrario de la nave, para no taparla (en cabina, sin salirse al borde)
+  const edge = S.cockpitOn ? canvas.width * 0.27 : 130;
+  const x = Math.max(edge, Math.min(canvas.width - edge, pos.x));
+  const y = S.cockpitOn ? canvas.height * 0.14
+    : a.y < me.y ? Math.max(120, pos.y - a.r - 66) : pos.y + a.r + 26;
+  ctx.fillStyle = "rgba(10,8,18,0.78)"; ctx.fillRect(x - 122, y - 18, 244, a.ore2 ? 80 : 62);
+  text(`${i18nt(`ore.${a.ore}`)} · ${main.price} cr`, x, y, ORE_COLORS[a.ore] || "#fff", `bold 15px ${FONT}`);
+  let ly = y;
+  if (a.ore2) text(i18nt("rock.mix", { p: Math.round(mix * 100), item: i18nt(`ore.${a.ore2}`) }), x, ly += 18, ORE_COLORS[a.ore2], `13px ${FONT}`);
+  text(i18nt("online.rockValue", { n: a.oreLeft, value: Math.round(a.oreLeft * unit).toLocaleString() }), x, ly += 18, "#d9d9d9", `13px ${FONT}`);
+  text(`${resistLabel(a)}${unstable ? ` · ${i18nt("rock.unstable")}` : ""}`, x, ly += 18, unstable ? "#ffb347" : "#b9bbbe", `13px ${FONT}`);
 }
 
 // Tabla de precios, del más valioso al menos.
@@ -387,11 +432,14 @@ function drawOrePrices() {
   const salvager = S.shipMeta?.[getMe().shipType]?.tool === "salvage";
   let y = 276;
   text(i18nt("online.orePrices"), x, y, "#74767d", `13px ${FONT}`, "left");
-  for (const [ore, { price }] of Object.entries(S.online.catalog.ores).filter(([o]) => SALVAGE.includes(o) === salvager).sort((a, b) => b[1].price - a[1].price)) {
+  // Solo lo que se puede sacar en esta zona, con la estación que mejor lo paga ahora
+  const items = salvager ? SALVAGE : S.online.zone.ores;
+  for (const [ore, q] of items.map(o => [o, bestQuote(o)]).sort((a, b) => b[1].price - a[1].price)) {
     y += 22;
     ctx.fillStyle = ORE_COLORS[ore] || "#fff"; ctx.fillRect(x, y - 9, 9, 9);
     text(i18nt(`ore.${ore}`), x + 18, y, "#d9d9d9", `14px ${FONT}`, "left");
-    text(`${price} cr`, x + 150, y, "#ffc619", `14px ${FONT}`, "right");
+    text(`${q.price} cr`, x + 150, y, q.hot ? "#5cf0a5" : "#ffc619", `${q.hot ? "bold " : ""}14px ${FONT}`, "right");
+    if (q.station) text(i18nt(`station.${q.station}`), x + 162, y, "#8f96a6", `13px ${FONT}`, "left");
   }
 }
 
@@ -602,6 +650,7 @@ export function drawOnlineHud(camX, camY) {
     if (tool === "mine") drawOreInfo(me, camX, camY);
     drawLaw(me);
     drawHeatGauge(me);
+    drawPower(me, S.cockpitOn ? canvas.height - 280 : canvas.height - 84);
     if (!S.cockpitOn) {                   // en cabina la bodega va en la consola
       drawCargo(me);
       if (tool === "mine" || tool === "salvage") drawOrePrices();

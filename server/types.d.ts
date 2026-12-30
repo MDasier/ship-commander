@@ -119,6 +119,9 @@ interface Asteroid {
   oreMax?: number;
   oreLeft?: number;
   oreRespawnAt?: number;
+  ore2?: string;       // segunda veta y su proporción
+  mix?: number;
+  mass?: number;       // cuánta más potencia pide por tamaño
 }
 
 // Cápsula de colisión en coords de mundo: segmento proa(f)→popa(r) + radio.
@@ -352,6 +355,9 @@ interface Player {
   mineRate?: number;
   mineProgress?: number;
   mineHeat?: number;           // 0..1
+  minePower?: number;          // 0..1, la rueda del ratón
+  mineGoal?: number;           // calor al que tiende el blanco con esa potencia
+  mineSweet?: [number, number];
   mineLock?: number;           // ticks bloqueado tras una sobrecarga
   mineBeam?: { x: number; y: number; hit: boolean; kind?: string } | null;
 

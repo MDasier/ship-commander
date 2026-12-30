@@ -4,6 +4,7 @@ import { getAllShips, getMe, getOnline, onlineSend, roomLeave } from "../game";
 import { ShipPreview } from "./ds";
 import CrewTab from "./station/CrewTab";
 import HangarTab from "./station/HangarTab";
+import MarketTab from "./station/MarketTab";
 import MissionsTab from "./station/MissionsTab";
 import PilotTab from "./station/PilotTab";
 import { money, type Catalog, type OnlineShip, type Pilot } from "./station/types";
@@ -11,7 +12,7 @@ import { money, type Catalog, type OnlineShip, type Pilot } from "./station/type
 // Interfaz de la estación en el modo Online: se muestra mientras la nave está atracada.
 // Todo lo decide el servidor; aquí solo se envía la acción y se refleja lo que vuelve.
 
-const TABS = { hangar: HangarTab, missions: MissionsTab, pilot: PilotTab, crew: CrewTab };
+const TABS = { hangar: HangarTab, missions: MissionsTab, market: MarketTab, pilot: PilotTab, crew: CrewTab };
 type TabId = keyof typeof TABS;
 
 export default function Station() {
@@ -27,7 +28,7 @@ export default function Station() {
     return () => clearInterval(id);
   }, []);
 
-  if (!me?.online || !me.station || !online || !ships) return null;
+  if (!me?.online || !me.station || !me.market || !online || !ships) return null;
   const info = me.station;
 
   // A bordo de la nave de otro: solo queda esperar a que despegue, o bajarse
@@ -78,7 +79,7 @@ export default function Station() {
           ))}
         </nav>
 
-        <Body me={me} prof={me.online} info={info} catalog={online.catalog as Catalog} ships={ships} />
+        <Body me={me} prof={me.online} info={info} catalog={online.catalog as Catalog} ships={ships} market={me.market} zone={online.zone.id} />
 
         <footer className="sticky bottom-0 -mx-2 flex flex-wrap gap-3 bg-gs-void px-2 py-4">
           <button className="gs-btn gs-btn-ghost" onClick={() => roomLeave()}>{t("online.exit")}</button>

@@ -373,10 +373,12 @@ function drawOwnLaser(me) {
   ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
   for (const side of [-1, 1]) {
     const sx = canvas.width / 2 + side * canvas.width * 0.2, sy = canvas.height - 150;
-    for (const [w0, a] of [[34, 0.12], [15, 0.35], [5, 0.95]]) {
+    const force = me.mineBeam.kind === "repair" ? 1 : 0.5 + S.toolPower;     // la potencia se ve en el grosor
+    for (const [w00, a] of [[34, 0.12], [15, 0.35], [5, 0.95]]) {
+      const w0 = w00 * force;
       // Más grueso junto a la nave que en el punto de impacto
       const w1 = Math.max(1, w0 * 0.22), flick = 0.8 + 0.2 * Math.sin(now / 24 + side);
-      ctx.fillStyle = w0 === 5 ? `rgba(255,245,220,${flick})` : `rgba(${hot},${a * flick})`;
+      ctx.fillStyle = w00 === 5 ? `rgba(255,245,220,${flick})` : `rgba(${hot},${a * flick})`;
       ctx.beginPath();
       ctx.moveTo(sx - w0 / 2, sy); ctx.lineTo(sx + w0 / 2, sy); ctx.lineTo(tx + w1 / 2, ty); ctx.lineTo(tx - w1 / 2, ty);
       ctx.closePath(); ctx.fill();

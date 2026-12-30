@@ -62,7 +62,9 @@ export const S = {
   wrecks: [] as Entity[],
   profile: null as any,          // { online, station } del último mensaje "profile"
   docked: false,
-  miningHeld: false,
+  toolOn: false,                 // láser de minado / desguace / reparación encendido
+  toolPower: 0.28,               // 0..1 (valor inicial: MINING_POWER del servidor)
+  toolAt: 0,                     // última orden dada al láser
   // Vista de cabina (render/cockpit.ts)
   cockpit: false,                // el jugador la quiere activada
   cockpitOn: false,              // y ahora mismo se puede mostrar

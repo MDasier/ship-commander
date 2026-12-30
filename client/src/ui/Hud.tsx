@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useI18n } from "../hooks/useI18n";
-import { bindingText, getOnline, onBindingsChange } from "../game";
+import { bindingText, getAllShips, getMe, getOnline, onBindingsChange } from "../game";
 
 // HUD en partida migrado a React (Fase 2). Caso especial: se actualiza a 60 fps.
 // React renderiza solo la ESTRUCTURA con los MISMOS id que game.js rellena cada
@@ -38,6 +38,11 @@ const ONLINE_LEGEND = [
   { action: "cockpit", label: "online.legCockpit" },
   { action: "weapons", label: "online.legWeapons" },
 ];
+// Ratón en las naves de oficio
+const TOOL_LEGEND = [
+  { cap: "key.click", label: "online.legLaser" },
+  { cap: "key.wheel", label: "online.legPower" },
+];
 const FIXED_LEGEND: { cap: string; label: string }[] = [
   { cap: "Tab", label: "controls.fxScore" },
   { cap: "F1", label: "controls.fxMobi" },
@@ -58,10 +63,23 @@ function ControlLegend() {
   const [, bump] = useState(0);
   // Re-render al reasignar una tecla (bindingText lee el binding vivo).
   useEffect(() => onBindingsChange(() => bump((x) => x + 1)), []);
+  // Al salir del hangar se puede llevar otra nave: se recalcula qué controles tiene
+  const [tool, setTool] = useState(false);
+  useEffect(() => {
+    const check = () => setTool(!!getAllShips()?.[getMe()?.shipType]?.tool);
+    window.addEventListener("docked", check);
+    return () => window.removeEventListener("docked", check);
+  }, []);
   return (
     <div className="absolute bottom-6 right-6 flex flex-col items-end gap-1.5 text-right">
       <span className="gs-eyebrow text-gs-grey-3">{t("hud.legend")}</span>
       <div className="flex flex-col items-end gap-1">
+        {tool && TOOL_LEGEND.map((r) => (
+          <div key={r.cap} className="flex items-center gap-2 text-[12px]">
+            <span className="text-gs-grey-2">{t(r.label)}</span>
+            <Cap>{t(r.cap)}</Cap>
+          </div>
+        ))}
         {(getOnline() ? [...ONLINE_LEGEND, ...ACTION_LEGEND] : ACTION_LEGEND).map((r) => (
           <div key={r.action} className="flex items-center gap-2 text-[12px]">
             <span className="text-gs-grey-2">{t(r.label)}</span>

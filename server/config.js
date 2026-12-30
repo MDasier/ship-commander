@@ -335,19 +335,35 @@ const DEFAULTS = {
     RECOVER_FRACTION: 0.4,       // recuperar mejoras perdidas cuesta esta parte de su precio
     // Minería
     MINING_RANGE: 380,
-    MINING_RATE: 0.8,            // unidades/s fuera de la franja óptima
-    MINING_SWEET: [0.55, 0.85],  // franja óptima de calor del láser
-    MINING_SWEET_MULT: 3,
-    MINING_HEAT: 0.22,           // calor/s con el láser sobre mineral
-    MINING_COOL: 0.45,           // calor/s que pierde al soltarlo
+    MINING_RATE: 0.7,            // unidades/s fuera de la franja óptima
+    MINING_SWEET_MULT: 3.2,
+    MINING_POWER: 0.28,          // potencia inicial del láser (0..1)
+    MINING_SPEED: 0.55,          // lo rápido que la roca se acerca al calor que pide la potencia
+    MINING_COOL: 0.45,           // calor/s que pierde al apagar el láser
     MINING_OVERLOAD_DAMAGE: 45,
     ORE_RESPAWN_MS: 180000,
+    // Mercancías. price: precio de catálogo (el mercado lo mueve). hard: cuánta potencia
+    // piden sus rocas. unstable: cuánto oscila el calor. sweet: franja óptima. rate: ritmo
+    // de extracción (1 si no se indica).
     ORES: {
-      ferrite: { price: 9 },
-      cobalt:  { price: 20 },
-      heliox:  { price: 45 },
-      scrap:   { price: 16 },     // de desguace
-      parts:   { price: 75 },
+      ferrite:  { price: 10, hard: 0.55, unstable: 0.03, sweet: [0.45, 0.85] },
+      silica:   { price: 12, hard: 0.38, unstable: 0.09, sweet: [0.50, 0.82] },
+      cobalt:   { price: 24, hard: 0.78, unstable: 0.05, sweet: [0.52, 0.82] },
+      titanite: { price: 28, hard: 1.00, unstable: 0.04, sweet: [0.58, 0.84] },
+      heliox:   { price: 48, hard: 0.48, unstable: 0.18, sweet: [0.52, 0.80] },
+      umbrite:  { price: 85, hard: 0.90, unstable: 0.20, sweet: [0.60, 0.80], rate: 0.6 },
+      scrap:    { price: 16, hard: 0.60, unstable: 0.04, sweet: [0.45, 0.85] },   // de desguace
+      parts:    { price: 75, hard: 0.60, unstable: 0.04, sweet: [0.45, 0.85] },
+    },
+    MARKET: {
+      TICK_MS: 45000,            // cada cuánto se mueven los precios
+      SWING: 0.13,               // variación máxima por movimiento
+      PULL: 0.08,                // fuerza con la que vuelven a su valor normal
+      MIN: 0.5, MAX: 1.8,
+      IMPACT: 0.006,             // lo que baja el precio cada unidad vendida
+      SHORTAGE_CHANCE: 0.12,     // por movimiento, en una mercancía de una estación
+      SHORTAGE_MULT: 1.7,
+      SHORTAGE_MS: 300000,
     },
     // Mejoras por nave. Cada nivel cuesta el doble que el anterior.
     UPGRADES: {

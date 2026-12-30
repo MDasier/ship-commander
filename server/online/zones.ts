@@ -33,8 +33,8 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 5600, y: 10200, r: 1500, count: 20 },
       { x: 9800, y: 3600, r: 1500, count: 18 },
     ],
-    ores: { ferrite: 8, cobalt: 1 },
-    market: {},
+    ores: { ferrite: 6, silica: 5 },
+    market: { titanite: 1.1, heliox: 1.05, umbrite: 1.15 },
     oreMult: 1,
     pirates: false,
     pirateShips: [],
@@ -51,8 +51,8 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 14200, y: 4200, r: 1700, count: 20 },
       { x: 14400, y: 14200, r: 1700, count: 20 },
     ],
-    ores: { ferrite: 3, cobalt: 5, heliox: 2 },
-    market: { ferrite: 1.35, cobalt: 1.1, heliox: 0.85, scrap: 1.2 },
+    ores: { cobalt: 5, titanite: 4, heliox: 1 },
+    market: { ferrite: 1.35, silica: 1.3, titanite: 0.9, scrap: 1.2 },
     oreMult: 1.4,
     pirates: true,
     pirateShips: ["fighter", "fighter", "interceptor"],
@@ -69,7 +69,7 @@ const ZONES: Record<string, ZoneDef> = {
       { x: 12600, y: 3000, r: 1300, count: 16 },
       { x: 12800, y: 12200, r: 1300, count: 16 },
     ],
-    ores: { cobalt: 3, heliox: 6 },
+    ores: { heliox: 5, umbrite: 3 },
     market: {},
     oreMult: 1.8,
     pirates: true,
@@ -113,6 +113,11 @@ function createFields(def: ZoneDef): Asteroid[] {
           ast.ore = pickOre(def.ores);
           ast.oreMax = Math.round(r * 0.35 * def.oreMult);
           ast.oreLeft = ast.oreMax;
+          // Una de cada tres rocas lleva además una veta de otro mineral de la zona
+          const other = pickOre(def.ores);
+          if (other !== ast.ore && Math.random() < 0.7) { ast.ore2 = other; ast.mix = 0.2 + Math.random() * 0.25; }
+          // Las grandes necesitan más potencia que las pequeñas
+          ast.mass = 0.8 + 0.45 * (r - 45) / 85;
         }
         list.push(ast);
         break;

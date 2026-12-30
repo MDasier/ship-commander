@@ -143,14 +143,11 @@ function recoverPrice(p: Player, lost: Record<string, number> | undefined): numb
 const repairPrice = (p: Player): number =>
   Math.ceil(Math.max(0, p.maxHp - p.hp) * CFG.ONLINE.REPAIR_COST_PER_HP * (1 - perk(p, "watch")));
 
-// Lo que paga una estación por unidad. Cada una valora distinto cada mineral.
-function sellPrice(p: Player, item: string, market: Record<string, number>): number {
-  const base = CFG.ONLINE.ORES[item]?.price ?? 0;
-  return Math.round(base * (market[item] ?? 1) * (1 + perk(p, "deepcore") + talentBonus(p, "haggler")));
-}
+// Lo que mejora al vender por reputación y talentos (el precio base lo pone market.ts).
+const sellBonus = (p: Player): number => 1 + perk(p, "deepcore") + talentBonus(p, "haggler");
 
 module.exports = {
   ensureProfile, applyOnlineStats, cargoUsed, upgradeLevel, rank, perk, addRep, addXp,
   talentBonus, freePoints, learnTalent,
-  upgradePrice, shipPrice, recoverPrice, repairPrice, sellPrice,
+  upgradePrice, shipPrice, recoverPrice, repairPrice, sellBonus,
 };

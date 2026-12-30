@@ -13,7 +13,7 @@
 import { S } from "./state";
 import { ws } from "./net";
 import { PING_COOLDOWN_MS, CFG_RESPAWN_DELAY } from "./constants";
-import { hasTool, setMining } from "./actions";
+import { hasTool, nudgePower, toggleTool } from "./actions";
 import {
   initAudio, playMissileSound, playAlertSound,
   playPingSound, playBeamReadySound, playAbilityReadySound,
@@ -79,7 +79,7 @@ export function installInput(deps: InputDeps) {
     const me = getMe();
     if (!me || me.dead) return;
     if (e.button === 0) {
-      if (hasTool()) { initAudio(); S.miningHeld = false; setMining(true); return; }
+      if (hasTool()) { initAudio(); toggleTool(); return; }
       if (isCapitalPilot()) { startBeamCharge(); return; }
       stopAutoFire();
       S.mouseLeftHeld = true;
@@ -91,14 +91,22 @@ export function installInput(deps: InputDeps) {
   });
 
   canvas.addEventListener("mouseup", e => {
-    if (e.button === 0) { releaseBeamCharge(); stopAutoFire(); setMining(false); }
+    if (e.button === 0) { releaseBeamCharge(); stopAutoFire(); }
   });
 
   // El ratón sale del canvas: cancelar la carga (no disparar) para no soltar el rayo sin querer
-  canvas.addEventListener("mouseleave", () => { releaseBeamCharge(true); stopAutoFire(); setMining(false); });
+  canvas.addEventListener("mouseleave", () => { releaseBeamCharge(true); stopAutoFire(); });
+
+  // Rueda: potencia del láser (en Windows, Mayús convierte la rueda en deltaX)
+  canvas.addEventListener("wheel", e => {
+    if (!S.inGame || !hasTool()) return;
+    e.preventDefault();
+    const delta = e.deltaY || e.deltaX;
+    if (delta) nudgePower(delta < 0 ? 1 : -1, e.shiftKey);
+  }, { passive: false });
 
   // Perder el foco de la ventana (alt-tab, clic fuera): cancelar la carga del rayo
-  addEventListener("blur", () => { releaseBeamCharge(true); stopAutoFire(); setMining(false); });
+  addEventListener("blur", () => { releaseBeamCharge(true); stopAutoFire(); });
 
   // ── Teclado ──
   addEventListener("keydown", e => {

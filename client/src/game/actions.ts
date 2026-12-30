@@ -101,15 +101,31 @@ export function releaseBeamCharge(cancel = false) {
   ws.send(JSON.stringify({ type: "beamCharge", charging: false, cancel }));
 }
 
-// ── Láser de minado (modo Online): mantener pulsado ──
+// ── Láser de las naves de oficio (modo Online): el clic lo enciende o lo apaga ──
 export function hasTool(): boolean {
   const me = getMe();
   return !!(S.online && me && !me.pilotingFor && S.shipMeta?.[me.shipType]?.tool);
 }
-export function setMining(on: boolean) {
-  if (S.miningHeld === on) return;
-  S.miningHeld = on;
-  ws.send(JSON.stringify({ type: "online", action: "mine", on }));
+export function toggleTool() {
+  // S.toolOn se adelanta a la respuesta del servidor, que luego manda (ver syncTool)
+  S.toolOn = !S.toolOn;
+  S.toolAt = performance.now();
+  ws.send(JSON.stringify({ type: "online", action: "mine", on: S.toolOn }));
+}
+
+// Potencia del láser con la rueda: pasos del 4 %, o del 1 % con Mayús para afinar.
+export function nudgePower(dir: number, fine: boolean) {
+  S.toolPower = Math.max(0.05, Math.min(1, Math.round((S.toolPower + dir * (fine ? 0.01 : 0.04)) * 100) / 100));
+  S.toolAt = performance.now();
+  ws.send(JSON.stringify({ type: "online", action: "power", value: S.toolPower }));
+}
+
+// El servidor apaga el láser al atracar, saltar o morir: se recoge aquí, dejando un
+// margen tras cada orden propia para no pisarla con un estado anterior.
+export function syncTool(mine: { mining?: boolean; minePower?: number } | undefined) {
+  if (!mine || performance.now() - S.toolAt < 400) return;
+  S.toolOn = !!mine.mining;
+  if (mine.minePower) S.toolPower = mine.minePower;
 }
 
 // ── Spectator ──

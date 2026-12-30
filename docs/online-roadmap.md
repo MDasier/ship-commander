@@ -32,6 +32,8 @@ El progreso vive en memoria y se pierde al reiniciar el servidor.
 - [x] 1.10 Vista de cabina en primera persona, para minar y para usar una torreta
 - [ ] 1.11 Ajustes de ritmo y economía tras las primeras pruebas
 - [x] 1.12 Ficha de cada roca con mineral, precio y valor, y tabla de precios
+- [x] 1.14 Láser con encendido por clic y potencia con la rueda; cada roca pide la suya
+- [x] 1.15 Minerales propios de cada zona y rocas con dos vetas
 - [x] 1.13 Tripulación: subir a la nave de un compañero y ocupar una torreta
 
 **Terminada cuando:** en 20 minutos se puede salir, minar, saltar, sobrevivir a un
@@ -54,6 +56,8 @@ desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
 - [x] 3.4 Salvaging: restos tras los combates, pecios y nave Magpie
 - [x] 3.5 Transporte de contenedores y carguero Mule, con segunda estación (Last Light)
 - [x] 3.6 Nivel de piloto y talentos en cuatro ramas
+- [x] 3.8 Mercado vivo: precios por estación que varían, bajan al vender mucho y suben por escasez
+- [ ] 3.9 Comprar mercancía en una estación para revenderla en otra
 - [ ] 3.7 Patrullas de la Harbor Watch que persigan a los criminales
 
 ## Fase 4: trinidad y jefes

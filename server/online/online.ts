@@ -18,6 +18,7 @@ const { useAbility, stepTimers } = require("./abilities.ts");
 const { stepBoss } = require("./boss.ts");
 const { scan, stepExplore } = require("./explore.ts");
 const { stepEvents } = require("./events.ts");
+const { stepMarket } = require("./market.ts");
 const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
 const { stationAction } = require("./station.ts");
@@ -45,19 +46,20 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   p.jumpTicks = 0;
   p.mineHeat = 0;
   p.mineBeam = null;
+  p.mining = false;
   p.probe = 0;
   p.profileSent = undefined;          // el cliente parte de cero en cada zona
 
   const O = CFG.ONLINE;
   send(clients.get(p.id) ?? {}, {
     type: "zone",
-    zone: { id: zoneId, safe: def.safe, station: def.station, lair: def.lair ?? null, gates: def.gates.map((g: ZoneGate) => ({ ...g, min: ZONES[g.to].minLevel ?? 1 })) },
+    zone: { id: zoneId, safe: def.safe, ores: Object.keys(def.ores), station: def.station, lair: def.lair ?? null, gates: def.gates.map((g: ZoneGate) => ({ ...g, min: ZONES[g.to].minLevel ?? 1 })) },
     world: { width: next.worldW, height: next.worldH },
     asteroids: next.asteroids,
     catalog: {
       ores: O.ORES, upgrades: O.UPGRADES, shipPrices: O.SHIP_PRICES,
       dockRange: O.DOCK_RANGE, gateRange: O.GATE_RANGE, jumpTicks: O.JUMP_TICKS,
-      sweet: O.MINING_SWEET, safeRadius: O.SAFE_RADIUS,
+      safeRadius: O.SAFE_RADIUS,
       factions: FACTIONS, ranks: RANKS, talents: TALENTS, maxLevel: MAX_LEVEL,
       xpToNext: Array.from({ length: MAX_LEVEL + 1 }, (_, l) => xpToNext(l)),
     },
@@ -199,6 +201,7 @@ function stepOnline(room: Room): void {
   stepBoss(room);
   stepExplore(room);
   stepEvents(room);
+  stepMarket();
   regrowOre(room);
   stepWrecks(room);
   if (room.killFeed.length) room.killFeed = room.killFeed.filter(k => Date.now() - k.time < 8000);
@@ -277,6 +280,7 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
     else if (msg.action === "groupAccept") groups.accept(p);
     else if (msg.action === "groupLeave") groups.leave(p);
     else if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
+    else if (msg.action === "power") p.minePower = Math.max(0.05, Math.min(1, Number(msg.value) || CFG.ONLINE.MINING_POWER));
     else if (msg.action === "scan") { if (!p.docked) scan(p, room); }
     else if (msg.action === "weapons") p.weaponsFree = !!msg.on;
     else if (msg.action === "interact") { if (!p.docked) interact(p, room); }

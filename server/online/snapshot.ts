@@ -10,6 +10,7 @@ const { wreckLeft } = require("./wrecks.ts");
 const { wingsOf } = require("./wings.ts");
 const { members } = require("./groups.ts");
 const { signalsFor } = require("./explore.ts");
+const { marketFor } = require("./market.ts");
 
 const PUBLIC_FIELDS = [
   "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
@@ -21,7 +22,7 @@ const PUBLIC_FIELDS = [
 
 const OWN_FIELDS = [
   "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
-  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineLock", "weaponsFree", "abilityCd", "probe",
+  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineGoal", "mineSweet", "minePower", "mining", "mineLock", "weaponsFree", "abilityCd", "probe",
 ] as const;
 
 const round = (v: unknown): unknown =>
@@ -67,7 +68,7 @@ function sendSnapshots(room: Room, step: number): void {
     if (signals.length) (players[me.id] as any).signals = signals;
 
     // El perfil (misiones, reputación, bodega…) solo viaja cuando cambia
-    const profile = JSON.stringify({ type: "profile", online: me.online, station: me.docked ? stationInfo(me, room) : null });
+    const profile = JSON.stringify({ type: "profile", online: me.online, market: marketFor(me, !!me.docked), station: me.docked ? stationInfo(me, room) : null });
     if (profile !== me.profileSent) {
       me.profileSent = profile;
       ws.send(profile);

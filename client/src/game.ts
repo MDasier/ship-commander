@@ -42,7 +42,7 @@ import { toggleCockpit } from "./game/render/cockpit";
 import {
   fireWeapon, stopAutoFire, isCapitalPilot,
   startBeamCharge, releaseBeamCharge, cycleSpectator,
-  startSdCharge, startSuicideCharge, cancelSd,
+  startSdCharge, startSuicideCharge, cancelSd, syncTool,
 } from "./game/actions";
 
 // Controles/keybindings (getBindings, rebindKey, bindingText, renderControlesPane…)
@@ -139,7 +139,7 @@ function resetClientState() {
   cancelSd();
   hideDeadPanel();
   S.soloMode = false; S.waveMode = false; S.waveNum = 0; S.enemiesLeft = 0; S.waveBanner = null; S.teamLives = null;
-  S.online = null; S.profile = null; S.miningHeld = false; S.world = { width: 10000, height: 10000 };
+  S.online = null; S.profile = null; S.toolOn = false; S.world = { width: 10000, height: 10000 };
   setDocked(false);
 }
 
@@ -422,7 +422,8 @@ ws.onmessage = e => {
     const incoming = data.players || {};
     if (S.online) {
       const mine = incoming[S.myId];
-      if (mine && S.profile) { mine.online = S.profile.online; mine.station = S.profile.station; }
+      if (mine && S.profile) { mine.online = S.profile.online; mine.station = S.profile.station; mine.market = S.profile.market; }
+      syncTool(mine);
       setDocked(!!mine?.docked);
     }
 

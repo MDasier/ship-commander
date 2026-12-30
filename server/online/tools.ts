@@ -1,7 +1,8 @@
 // Herramientas del clic izquierdo en las naves de oficio: láser de minado y de desguace.
-// Mientras se mantiene, se busca lo que hay delante y se extrae a la bodega. El láser se
-// calienta: en la franja óptima rinde mucho más y si se pasa hay una sobrecarga que daña
-// la nave y destruye parte del botín.
+// El clic lo enciende o lo apaga y la rueda regula la potencia. El calor del blanco tiende
+// a un valor que depende de la potencia y de lo dura que sea la roca, y oscila según lo
+// inestable que sea el mineral. Dentro de su franja óptima rinde mucho más; si llega al
+// tope hay una sobrecarga que daña la nave y destruye parte del botín.
 
 const CFG = require("../config");
 const { applyDamage, killPlayer } = require("../entities/player.ts");
@@ -16,6 +17,8 @@ interface Source {
   x: number;
   y: number;
   item: string | null;
+  resist: number;            // potencia que pide: a más resistencia, menos calienta
+  seed: number;              // desfasa la oscilación de cada blanco
   take(): string;            // extrae una unidad y devuelve qué era
   spoil(): void;             // la sobrecarga estropea parte de lo que queda
 }
@@ -56,11 +59,13 @@ function aimAt(p: Player, room: Room, tool: string): Source | null {
       return {
         ...at(w.t),
         item: wreckLeft(w.hit) > 0 ? "scrap" : null,
+        resist: CFG.ONLINE.ORES.scrap.hard * Math.min(1.5, 0.75 + w.hit.max / 60),
+        seed: w.hit.x,
         take: () => harvestWreck(w.hit),
         spoil: () => { for (const k of Object.keys(w.hit.loot)) w.hit.loot[k] = Math.floor(w.hit.loot[k] * 0.7); },
       };
     }
-    return rock ? { ...at(rock.t), item: null, take: () => "", spoil: () => {} } : null;
+    return rock ? { ...at(rock.t), item: null, resist: 1, seed: 0, take: () => "", spoil: () => {} } : null;
   }
 
   if (!rock) return null;
@@ -68,7 +73,9 @@ function aimAt(p: Player, room: Room, tool: string): Source | null {
   return {
     ...at(rock.t),
     item: (ast.oreLeft ?? 0) > 0 ? ast.ore! : null,
-    take: () => { setOre(room, ast, ast.oreLeft! - 1); return ast.ore!; },
+    resist: (CFG.ONLINE.ORES[ast.ore ?? "ferrite"].hard) * (ast.mass ?? 1),
+    seed: ast.id ?? 0,
+    take: () => { setOre(room, ast, ast.oreLeft! - 1); return ast.ore2 && Math.random() < ast.mix! ? ast.ore2 : ast.ore!; },
     spoil: () => setOre(room, ast, Math.floor(ast.oreLeft! * 0.7)),
   };
 }
@@ -109,10 +116,18 @@ function stepTool(p: Player, room: Room): void {
 
   if (!src?.item) {
     p.mineHeat = Math.max(0, heat - O.MINING_COOL / FPS);
+    p.mineGoal = undefined;
+    p.mineSweet = undefined;
     return;
   }
 
-  p.mineHeat = heat + O.MINING_HEAT * (p.heatMult ?? 1) / FPS;
+  // El calor persigue a `goal`. El talento Refrigerante lo hace más lento y más estable.
+  const ore = O.ORES[src.item], calm = p.heatMult ?? 1, t = Date.now() / 1000;
+  const wobble = ore.unstable * calm * (Math.sin(t * 1.7 + src.seed) + 0.6 * Math.sin(t * 3.1 + src.seed * 2));
+  const goal = (p.minePower ?? O.MINING_POWER) / src.resist + wobble;
+  p.mineGoal = Math.max(0, goal);
+  p.mineSweet = ore.sweet;
+  p.mineHeat = Math.max(0, heat + (goal - heat) * O.MINING_SPEED * calm / FPS);
 
   if (p.mineHeat >= 1) {
     p.mineHeat = 0;
@@ -129,9 +144,9 @@ function stepTool(p: Player, room: Room): void {
     return;
   }
 
-  const sweet = p.mineHeat >= O.MINING_SWEET[0] && p.mineHeat <= O.MINING_SWEET[1];
+  const sweet = p.mineHeat >= ore.sweet[0] && p.mineHeat <= ore.sweet[1];
   p.mineProgress = (p.mineProgress ?? 0) + (p.mineRate ?? O.MINING_RATE) * (sweet ? O.MINING_SWEET_MULT : 1)
-    * (room.event?.kind === "storm" ? 2 : 1) / FPS;
+    * (ore.rate ?? 1) * (room.event?.kind === "storm" ? 2 : 1) / FPS;
 
   if (p.mineProgress >= 1) {
     p.mineProgress -= 1;
