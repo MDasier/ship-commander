@@ -25,6 +25,8 @@ function ensureProfile(p: Player): OnlineProfile {
       talents: {},
       missions: [],
       board: null,
+      story: 0,
+      logs: [],
       wanted: 0,
       wantedUntil: 0,
     };

@@ -9,6 +9,7 @@ const { stationInfo } = require("./station.ts");
 const { wreckLeft } = require("./wrecks.ts");
 const { wingsOf } = require("./wings.ts");
 const { members } = require("./groups.ts");
+const { signalsFor } = require("./explore.ts");
 
 const PUBLIC_FIELDS = [
   "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
@@ -20,7 +21,7 @@ const PUBLIC_FIELDS = [
 
 const OWN_FIELDS = [
   "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
-  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineLock", "weaponsFree", "abilityCd",
+  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineLock", "weaponsFree", "abilityCd", "probe",
 ] as const;
 
 const round = (v: unknown): unknown =>
@@ -62,6 +63,9 @@ function sendSnapshots(room: Room, step: number): void {
     const party = partyOf(me, room);
     if (party.length) (players[me.id] as any).party = party;
 
+    const signals = signalsFor(me, room);
+    if (signals.length) (players[me.id] as any).signals = signals;
+
     // El perfil (misiones, reputación, bodega…) solo viaja cuando cambia
     const profile = JSON.stringify({ type: "profile", online: me.online, station: me.docked ? stationInfo(me, room) : null });
     if (profile !== me.profileSent) {
@@ -80,6 +84,7 @@ function sendSnapshots(room: Room, step: number): void {
       mines: near(room.mines),
       flare: near(room.flare),
       wrecks: near(room.wrecks ?? []).map(w => ({ id: w.id, x: w.x, y: w.y, angle: round(w.angle), shipType: w.shipType, left: wreckLeft(w), max: w.max })),
+      event: room.event ? { kind: room.event.kind, x: round(room.event.x), y: round(room.event.y) } : null,
       killFeed: room.killFeed,
       mineMax: CFG.MINE_MAX_ACTIVE,
       winner: null,

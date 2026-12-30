@@ -127,6 +127,7 @@ export function installInput(deps: InputDeps) {
         S.scanUntil = now + 8000;
         S.pingEnemiesUntil = now + 2000;
         triggerPingEffect(me.x, me.y);
+        if (S.online) ws.send(JSON.stringify({ type: "online", action: "scan" }));   // revela señales
         initAudio();         // asegura el contexto de audio en este gesto de tecla
         playPingSound();     // sonar tipo Star Citizen
       }

@@ -169,6 +169,15 @@ function drawRadar() {
   ctx.stroke();
 
   const me = getMe();
+  // Tormenta solar: el radar solo da estática
+  if (S.event?.kind === "storm") {
+    for (let i = 0; i < 70; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * (r - 3);
+      ctx.fillStyle = `rgba(255,170,90,${Math.random() * 0.8})`;
+      ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 2, 2);
+    }
+    return;
+  }
   drawOnlineRadar(x, y, size);
 
   Object.values(S.players).forEach(p => {

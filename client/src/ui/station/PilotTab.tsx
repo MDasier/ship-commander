@@ -66,6 +66,17 @@ export default function PilotTab({ prof, info, catalog }: TabProps) {
           );
         })}
       </div>
+
+      <section className="gs-panel flex flex-col gap-3 p-5">
+        <h2 className="m-0 text-[17px] font-bold">{t("log.title")} ({prof.logs.length}/{info.logs})</h2>
+        <p className="m-0 text-[14px] text-gs-grey-3">{t("log.desc")}</p>
+        {prof.logs.map((n) => (
+          <div key={n}>
+            <h3 className="m-0 text-[15px] font-bold text-gs-gold-bright">{t(`log.${n}`)}</h3>
+            <p className="m-0 mt-0.5 max-w-[75ch] text-[14px] leading-relaxed text-gs-grey-2">{t(`log.${n}.sub`)}</p>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

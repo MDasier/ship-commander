@@ -47,6 +47,25 @@ interface Wreck {
   derelict: boolean;
 }
 
+// Señal sin identificar (server/online/explore.ts).
+interface Signal {
+  id: string;
+  x: number;
+  y: number;
+  kind: string;
+}
+
+// Suceso en curso en una zona (server/online/events.ts).
+interface ZoneEvent {
+  kind: string;
+  at: number;
+  x?: number;
+  y?: number;
+  shipId?: string;
+  helpers?: string[];
+  waves?: number;
+}
+
 // Encargo del tablón (server/online/missions.ts). Los campos opcionales dependen del tipo.
 interface Mission {
   id: string;
@@ -66,6 +85,7 @@ interface Mission {
   x?: number;
   y?: number;
   wave?: number;       // asalto: oleada en curso
+  story?: number;      // capítulo de la historia
 }
 
 // Progreso del piloto en el modo Online (server/online/profile.ts).
@@ -82,6 +102,8 @@ interface OnlineProfile {
   talents: Record<string, number>;
   missions: Mission[];
   board: { zone: string; at: number; offers: Mission[] } | null;
+  story: number;                                      // siguiente capítulo
+  logs: number[];                                     // entradas de la bitácora encontradas
   wanted: number;                                     // recompensa por su cabeza
   wantedUntil: number;
 }
@@ -305,6 +327,15 @@ interface Player {
   wingOf?: string;             // compañero contratado por este piloto
   role?: string;
   inLair?: boolean;            // en la guarida del jefe
+  civilian?: boolean;          // nave neutral: tráfico o convoy
+  route?: Vec2;
+  raider?: boolean;
+  bornAt?: number;
+  bountyMult?: number;
+  // Exploración
+  knownSignals?: string[];
+  nextScanAt?: number;
+  probe?: number;              // 0..1 al investigar una señal
   minion?: boolean;            // refuerzo de un jefe
   boss?: boolean;
   bossPhase?: number;
@@ -376,6 +407,10 @@ interface Room {
   ticksSinceSnapshot?: number;
   nextPirateAt?: number;
   nextBossAt?: number;
+  signals?: Signal[];
+  event?: ZoneEvent | null;
+  nextEventAt?: number;
+  lastEvent?: string;
 
   // Oleadas
   waveMode?: boolean;

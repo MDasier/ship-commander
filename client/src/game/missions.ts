@@ -21,6 +21,8 @@ function vars(m: Mission): Record<string, unknown> {
 
 // `lang` no se usa dentro: obliga a React a recalcular el texto al cambiar de idioma.
 export const missionTitle = (m: Mission, _lang?: string): string => i18nt(`mission.${m.type}.title`, vars(m));
+export const chapterTitle = (m: Mission, _lang?: string): string => i18nt(`story.${m.story}.title`);
+export const chapterText = (m: Mission, _lang?: string): string => i18nt(`story.${m.story}.text`);
 export const missionDesc = (m: Mission, _lang?: string): string => i18nt(`mission.${m.type}.desc`, vars(m));
 
 // Qué toca hacer ahora: progreso, o dónde se cobra si ya está.

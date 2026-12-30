@@ -12,7 +12,7 @@ import { bindingText } from "../controls";
 import { i18nt } from "../../i18n.js";
 import { forEachParticle } from "../../particles.js";
 import { getAsteroidProps } from "./world";
-import { ORE_COLORS, beamColor, cargoUsed, drawOreVeins, eachChunk, paintGate, paintStation } from "./online";
+import { ORE_COLORS, beamColor, cargoUsed, drawOreVeins, eachChunk, paintGate, paintSignal, paintStation } from "./online";
 
 const TAU = Math.PI * 2;
 const FONT = "'Courier New', monospace";
@@ -505,6 +505,7 @@ export function drawCockpitView() {
   for (const p of Object.values(S.players)) {
     if (p.id !== me.id && p.id !== ship.id && !p.pilotingFor) add(p, () => drawShip3d(p, me));
   }
+  for (const s of me.signals ?? []) add(s, () => { const p = project(s.x, s.y); if (p) paintSignal(p.x, p.y, clamp(p.k, 0.15, 3), performance.now()); });
   for (const w of S.wrecks) add(w, () => drawWreck3d(w, me));
   items.sort((a, b) => b.d - a.d).forEach(i => i.draw());
 

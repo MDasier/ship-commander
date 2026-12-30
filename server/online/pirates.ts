@@ -65,7 +65,7 @@ function payKill(bot: Player, room: Room): void {
   const team = [...new Set((members(killer) as Player[])
     .filter(m => m.roomId === room.id && !m.dead && Math.hypot(m.x - bot.x, m.y - bot.y) < CFG.ONLINE.SHARE_RANGE || m === killer)
     .flatMap(m => shipmates(m, room) as Player[]))];
-  const bounty = Math.ceil(CFG.ONLINE.PIRATE_BOUNTY / team.length);
+  const bounty = Math.ceil(CFG.ONLINE.PIRATE_BOUNTY * (bot.bountyMult ?? 1) / team.length);
   for (const mate of team) {
     mate.online!.credits += bounty;
     addXp(mate, CFG.ONLINE.PIRATE_XP);
@@ -81,8 +81,14 @@ function stepPirates(room: Room): void {
   const alive = new Set<string>();
 
   for (const b of Object.values(room.players)) {
-    if (!b.isBot || b.wingOf || b.boss) continue;
+    if (!b.isBot || b.wingOf || b.boss || b.civilian) continue;
     if (!b.dead) {
+      // Los refuerzos sueltos que nadie ha encontrado en un buen rato se van
+      b.bornAt ??= now;
+      if (b.minion && now - b.bornAt > 300000 && Object.values(room.players).every(p => p.isBot || Math.hypot(p.x - b.x, p.y - b.y) > 2800)) {
+        delete room.players[b.id];
+        continue;
+      }
       if (b.missionId) alive.add(b.missionId); else if (!b.minion) patrol++;
       continue;
     }

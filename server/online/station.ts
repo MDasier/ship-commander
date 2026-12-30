@@ -8,6 +8,8 @@ const { crewOf, canBoard, board, unseat, crewInfo } = require("./crew.ts");
 const { wantedList } = require("./law.ts");
 const { ROLES, wingsOf, hire, dismiss, setWingsDocked } = require("./wings.ts");
 const { pilots, members } = require("./groups.ts");
+const { nextChapter, CHAPTERS } = require("./story.ts");
+const { LOGS } = require("./explore.ts");
 const { ensureBoard, acceptMission, dropMission, claimMission, missionInfo } = require("./missions.ts");
 const {
   ensureProfile, applyOnlineStats, upgradeLevel, upgradePrice, shipPrice, recoverPrice, repairPrice,
@@ -141,6 +143,8 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
   return {
     ...crewInfo(p, room),
     missions: missionInfo(p, zoneId),
+    story: { next: nextChapter(p), total: CHAPTERS.length },
+    logs: LOGS,
     wanted: wantedList(),
     wings: wingsOf(p, room).map((b: Player) => ({ id: b.id, name: b.name, role: b.role, shipType: b.shipType })),
     hire: { roles: Object.keys(ROLES), price: O.WING_PRICE, max: O.MAX_WINGS },

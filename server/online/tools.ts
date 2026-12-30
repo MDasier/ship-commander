@@ -130,7 +130,8 @@ function stepTool(p: Player, room: Room): void {
   }
 
   const sweet = p.mineHeat >= O.MINING_SWEET[0] && p.mineHeat <= O.MINING_SWEET[1];
-  p.mineProgress = (p.mineProgress ?? 0) + (p.mineRate ?? O.MINING_RATE) * (sweet ? O.MINING_SWEET_MULT : 1) / FPS;
+  p.mineProgress = (p.mineProgress ?? 0) + (p.mineRate ?? O.MINING_RATE) * (sweet ? O.MINING_SWEET_MULT : 1)
+    * (room.event?.kind === "storm" ? 2 : 1) / FPS;
 
   if (p.mineProgress >= 1) {
     p.mineProgress -= 1;

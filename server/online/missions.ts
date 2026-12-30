@@ -8,6 +8,7 @@ const { notifyPlayer } = require("../net/broadcast.ts");
 const { ZONES } = require("./zones.ts");
 const { rankOf } = require("./catalog.ts");
 const { rank, addRep, addXp, cargoUsed } = require("./profile.ts");
+const { nextChapter } = require("./story.ts");
 
 const MAX_ACTIVE = 3;
 const BOARD_SIZE = 9;
@@ -29,6 +30,13 @@ const GENERATORS: Record<string, { faction: string; make: (tier: number, from: s
       const ore = ["ferrite", "cobalt", "heliox"][tier - 1];
       const need = between(12, 24);
       return { type: "deliver", item: ore, need, credits: Math.round(need * CFG.ONLINE.ORES[ore].price * 1.6 + 120 * tier) };
+    },
+  },
+  explore: {
+    faction: "drifters",
+    make(tier) {
+      const need = tier + 1;
+      return { type: "explore", need, credits: need * 380 };
     },
   },
   boss: {
@@ -124,14 +132,15 @@ function takeCargo(p: Player, item: string, n: number): void {
 
 function acceptMission(p: Player, id: string): void {
   const prof = p.online!;
-  const m = prof.board?.offers.find(o => o.id === id);
+  const chapter = nextChapter(p);
+  const m = chapter?.mission.id === id ? chapter!.mission : prof.board?.offers.find(o => o.id === id);
   if (!m) return;
   if (prof.missions.length >= MAX_ACTIVE) { notifyPlayer(p.id, "mission.tooMany", { n: MAX_ACTIVE }); return; }
   if (m.type === "haul") {
     if ((p.cargoMax ?? 0) - cargoUsed(p) < m.need) { notifyPlayer(p.id, "mission.noSpace", { n: m.need }); return; }
     prof.cargo.crate = (prof.cargo.crate ?? 0) + m.need;
   }
-  prof.board!.offers = prof.board!.offers.filter(o => o !== m);
+  if (prof.board) prof.board.offers = prof.board.offers.filter(o => o !== m);
   prof.missions.push(m);
 }
 
@@ -153,6 +162,7 @@ function claimMission(p: Player, id: string, zoneId: string): void {
   prof.credits += m.credits;
   addRep(p, m.faction, m.rep);
   addXp(p, m.xp);
+  if (m.story != null) prof.story = m.story + 1;
   notifyPlayer(p.id, "mission.paid", { n: m.credits });
 }
 
@@ -170,8 +180,9 @@ function onKill(p: Player, bot: Player, zoneId: string): void {
   }
 }
 
-function onBoss(p: Player): void {
-  for (const m of p.online?.missions ?? []) if (m.type === "boss") advance(p, m);
+// Avanza las misiones de un tipo (señales exploradas, jefe derribado).
+function advanceType(p: Player, type: string): void {
+  for (const m of p.online?.missions ?? []) if (m.type === type) advance(p, m);
 }
 
 // La carga se pierde al morir: los transportes en curso fracasan.
@@ -187,5 +198,5 @@ const missionInfo = (p: Player, zoneId: string) => p.online!.missions.map(m => (
 }));
 
 module.exports = {
-  ensureBoard, acceptMission, dropMission, claimMission, onKill, onBoss, advance, onCargoLost, missionInfo, rankOf,
+  ensureBoard, acceptMission, dropMission, claimMission, onKill, advanceType, advance, onCargoLost, missionInfo, rankOf,
 };

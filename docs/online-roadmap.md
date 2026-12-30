@@ -48,24 +48,30 @@ desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
 
 ## Fase 3: oficios, ley y reputación
 
-- [ ] 3.1 Tablón de misiones con recompensa y reputación por facción
-- [ ] 3.2 Reputación criminal, patrullas de seguridad y recompensas por jugadores
-- [ ] 3.3 Cazarrecompensas y mercenario
-- [ ] 3.4 Salvaging: restos tras los combates y nave salvager
-- [ ] 3.5 Transporte de mercancías y carguero
+- [x] 3.1 Tablón de misiones por piloto, con tres facciones, rangos y ventajas
+- [x] 3.2 Seguro de armas, criminales, multas y recompensas por jugadores en zonas sin ley
+- [x] 3.3 Cazarrecompensas (objetivos con nombre) y mercenario (asaltos por oleadas y convoyes)
+- [x] 3.4 Salvaging: restos tras los combates, pecios y nave Magpie
+- [x] 3.5 Transporte de contenedores y carguero Mule, con segunda estación (Last Light)
+- [x] 3.6 Nivel de piloto y talentos en cuatro ramas
+- [ ] 3.7 Patrullas de la Harbor Watch que persigan a los criminales
 
 ## Fase 4: trinidad y jefes
 
-- [ ] 4.1 Talentos de piloto: Tank, Heal y DPS
-- [ ] 4.2 Nave sanadora: rayo de reparación y recarga de escudos aliados
-- [ ] 4.3 Amenaza: los enemigos eligen objetivo según el rol, no solo por cercanía
-- [ ] 4.4 Grupos, oleadas y jefes con fases dentro del mundo
+- [x] 4.1 Talentos de tanque, daño y reparación
+- [x] 4.2 Nave sanadora Mender: rayo y pulso de reparación
+- [x] 4.3 Amenaza y provocación: los enemigos eligen objetivo según el rol
+- [x] 4.4 Grupos de hasta 4 pilotos y compañeros contratados de la IA
+- [x] 4.5 The Veil y Varga, jefe con tres fases
+- [ ] 4.6 Más jefes y botín propio
 
 ## Fase 5: mundo vivo
 
-- [ ] 5.1 Exploración: señales, pecios y zonas ocultas
-- [ ] 5.2 Eventos del sistema: convoyes, asaltos y tormentas
-- [ ] 5.3 Personajes e historias por facción
+- [x] 5.1 Exploración: señales ocultas, escáner y bitácora
+- [x] 5.2 Eventos en The Rift: convoy, tormenta solar y asalto pirata
+- [x] 5.3 Tráfico civil en Dawn Harbor
+- [x] 5.4 Personajes e historia principal (seis capítulos)
+- [ ] 5.5 Historias secundarias por facción
 
 Las animaciones (láseres, motores, impactos, explosiones) se mejoran dentro de cada
 fase, junto a la mecánica que las usa.

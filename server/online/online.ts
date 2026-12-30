@@ -16,6 +16,8 @@ const { crewOf, unseat } = require("./crew.ts");
 const { wingsOf, setWingsDocked, placeWing, stepWings } = require("./wings.ts");
 const { useAbility, stepTimers } = require("./abilities.ts");
 const { stepBoss } = require("./boss.ts");
+const { scan, stepExplore } = require("./explore.ts");
+const { stepEvents } = require("./events.ts");
 const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
 const { stationAction } = require("./station.ts");
@@ -43,6 +45,7 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   p.jumpTicks = 0;
   p.mineHeat = 0;
   p.mineBeam = null;
+  p.probe = 0;
   p.profileSent = undefined;          // el cliente parte de cero en cada zona
 
   const O = CFG.ONLINE;
@@ -194,6 +197,8 @@ function stepOnline(room: Room): void {
   stepPirates(room);
   stepWings(room);
   stepBoss(room);
+  stepExplore(room);
+  stepEvents(room);
   regrowOre(room);
   stepWrecks(room);
   if (room.killFeed.length) room.killFeed = room.killFeed.filter(k => Date.now() - k.time < 8000);
@@ -272,6 +277,7 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
     else if (msg.action === "groupAccept") groups.accept(p);
     else if (msg.action === "groupLeave") groups.leave(p);
     else if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
+    else if (msg.action === "scan") { if (!p.docked) scan(p, room); }
     else if (msg.action === "weapons") p.weaponsFree = !!msg.on;
     else if (msg.action === "interact") { if (!p.docked) interact(p, room); }
     else if (p.docked) stationAction(p, room, msg);

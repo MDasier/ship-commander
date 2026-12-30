@@ -373,6 +373,15 @@ const DEFAULTS = {
       HP: 5500, SHIELD: 1200, LEASH: 2600, BULLET_SPEED: 13, BULLET_DAMAGE: 13,
       CREDITS: 2500, XP: 600, REP: 60, RESPAWN_MS: 480000,
     },
+    // Exploración y eventos
+    SCAN_RANGE: 4200,
+    SIGNAL_RANGE: 190,
+    PROBE_SECONDS: 2.5,
+    TRAFFIC: 4,                  // naves civiles a la vez en la zona segura
+    EVENT_FIRST_MS: 90000,
+    EVENT_EVERY_MS: 210000,
+    STORM_MS: 70000,
+    CONVOY_REWARD: 1100,
     // Restos de naves
     WRECK_LIFE_MS: 240000,
     DERELICTS: 5,                // pecios que hay siempre a la deriva en cada zona sin ley

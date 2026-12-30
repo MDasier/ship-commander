@@ -8,7 +8,7 @@ const { fireCapitalBeam } = require("../sim/weapons.ts");
 const { broadcastRoom, notifyPlayer } = require("../net/broadcast.ts");
 const { ZONES } = require("./zones.ts");
 const { addXp, addRep } = require("./profile.ts");
-const { onBoss } = require("./missions.ts");
+const { advanceType } = require("./missions.ts");
 const { addWreck } = require("./wrecks.ts");
 const { members } = require("./groups.ts");
 
@@ -131,7 +131,7 @@ function payBoss(b: Player, room: Room): void {
     p.online!.credits += B.CREDITS;
     addXp(p, B.XP);
     addRep(p, "watch", B.REP);
-    onBoss(p);
+    advanceType(p, "boss");
     notifyPlayer(p.id, "boss.reward", { n: B.CREDITS });
   }
   addWreck(room, b.x, b.y, "capital", { scrap: 20, parts: 12, heliox: 15 });

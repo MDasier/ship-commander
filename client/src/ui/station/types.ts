@@ -6,6 +6,7 @@ export type Levels = Record<string, number>;
 export type Profile = {
   credits: number; owned: string[]; upgrades: Record<string, Levels>; lost: Record<string, Levels>;
   cargo: Record<string, number>; rep: Record<string, number>; level: number; xp: number; talents: Levels;
+  story: number; logs: number[];
   missions: Mission[]; board: { offers: Mission[] } | null;
 };
 export type StationInfo = {
@@ -20,6 +21,8 @@ export type StationInfo = {
   group: { id: string; name: string }[];
   invite: string | null;
   pilots: { id: string; name: string; level: number }[];
+  story: { next: { contact: string; mission: Mission } | null; total: number };
+  logs: number;
   points: number; respec: number; repair: number; recover: number;
   prices: Record<string, number>; ships: Record<string, number>; upgrades: Record<string, number>;
 };

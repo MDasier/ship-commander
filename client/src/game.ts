@@ -493,6 +493,7 @@ ws.onmessage = e => {
     });
     S.prevPulseIds = seen;
     S.wrecks = data.wrecks || [];
+    S.event = data.event || null;
     if (!S.online) S.asteroids = data.asteroids || [];
     S.world = data.world || S.world;
     if (data.mineMax) S.mineMax = data.mineMax;

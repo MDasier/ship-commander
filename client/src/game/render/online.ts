@@ -28,6 +28,41 @@ export function drawZoneStructures(camX, camY) {
   S.wrecks.forEach(w => drawWreck(w, worldToScreen(w.x, w.y, camX, camY)));
 }
 
+// Señales reveladas por el escáner y progreso al investigarlas.
+export function drawSignals(camX, camY) {
+  const me = getMe();
+  if (!S.online || !me?.signals) return;
+  const now = performance.now();
+  for (const s of me.signals) {
+    const pos = worldToScreen(s.x, s.y, camX, camY);
+    if (offscreen(pos, 200)) continue;
+    paintSignal(pos.x, pos.y, 1, now);
+  }
+}
+
+export function paintSignal(x, y, k, now) {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(k, k);
+  for (let i = 0; i < 3; i++) {
+    const f = (now / 1800 + i / 3) % 1;
+    ctx.strokeStyle = `rgba(180,140,255,${0.7 * (1 - f)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 10 + f * 90, 0, TAU); ctx.stroke();
+  }
+  ctx.rotate(now / 1400);
+  ctx.fillStyle = "#cdb5ff"; ctx.shadowColor = "#b48cff"; ctx.shadowBlur = 16;
+  ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(9, 0); ctx.lineTo(0, 13); ctx.lineTo(-9, 0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// Tormenta solar: velo anaranjado con descargas.
+function drawStorm() {
+  if (S.event?.kind !== "storm") return;
+  const now = performance.now();
+  ctx.fillStyle = `rgba(255,120,30,${0.07 + 0.03 * Math.sin(now / 700)})`;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (Math.random() < 0.03) { ctx.fillStyle = "rgba(255,210,150,0.16)"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+}
+
 // Restos de una nave: silueta oscura con chispazos y lo que le queda dentro.
 function drawWreck(w, pos) {
   if (offscreen(pos, 120)) return;
@@ -507,6 +542,7 @@ export function drawOnlineHud(camX, camY) {
   drawJumpEffects(myShip());
   if (!me) { ctx.restore(); return; }
 
+  drawStorm();
   drawBossBar();
   drawBanner();
   text(i18nt(`zone.${zone.id}`).toUpperCase(), cx, 36, "#d9d9d9", `bold 18px ${FONT}`);
@@ -527,6 +563,15 @@ export function drawOnlineHud(camX, camY) {
     zone.gates.forEach(g => drawWaypoint(g, i18nt(`zone.${g.to}`), "#6fa8ff", me, camX, camY));
     if (zone.lair) drawWaypoint(zone.lair, "Varga", "#ff5a6a", me, camX, camY);
     const showsPrices = !S.cockpitOn && !me.pilotingFor && ["mine", "salvage"].includes(S.shipMeta?.[me.shipType]?.tool);
+    for (const s of me.signals ?? []) drawWaypoint(s, i18nt("explore.signal"), "#b48cff", me, camX, camY);
+    if (S.event?.x != null) drawWaypoint(S.event, i18nt(`event.${S.event.kind}.mark`), S.event.kind === "raid" ? "#ff5a6a" : "#7dffb0", me, camX, camY);
+    if (S.event) text(i18nt(`event.${S.event.kind}.now`), cx, 98, "#ffb347", `13px ${FONT}`);
+    if (me.probe > 0) {
+      const w = 220, y = canvas.height / 2 + 92;
+      ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(cx - w / 2 - 3, y - 3, w + 6, 14);
+      ctx.fillStyle = "#b48cff"; ctx.fillRect(cx - w / 2, y, w * me.probe, 8);
+      text(i18nt("explore.probing"), cx, y + 28, "#cdb5ff", `14px ${FONT}`);
+    }
     drawParty(me, showsPrices ? 384 : S.cockpitOn ? 120 : 290);
 
     const key = bindingText("interact");

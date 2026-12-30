@@ -267,7 +267,7 @@ function computeBotAI(bot: Player, room: Room): void {
     let newT: Player | null = null;
 
     for (const q of Object.values(room.players)) {
-      if (q.dead || q.team === bot.team || q.pilotingFor || (q.isBot && !q.wingOf) || q.docked || q.sheltered || (q.inLair && !bot.minion)) continue;
+      if (q.dead || q.team === bot.team || q.pilotingFor || (q.isBot && !q.wingOf && !q.civilian) || q.docked || q.sheltered || (q.inLair && !bot.minion)) continue;
       // La amenaza acumulada acerca al objetivo: 100 puntos valen por 1000 px de ventaja
       const d = Math.hypot(q.x - bot.x, q.y - bot.y) - (bot.threat?.[q.id] ?? 0) * 10;
       if (d < best) {
