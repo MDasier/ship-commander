@@ -10,7 +10,7 @@ const {
   createRoom, joinRoom, removeFromRoom, roomList, detachGunner,
 } = require("../rooms/rooms.ts");
 const { startGame, restartRoom } = require("../rooms/lifecycle.ts");
-const { applyShipStats, killPlayer } = require("../entities/player.ts");
+const { applyShipStats, killPlayer, cleanName } = require("../entities/player.ts");
 const { spawnPos, spawnSafePos, createAsteroids } = require("../entities/spawn.ts");
 const { fireEmpPulse, dropMine, fireCapitalBeam } = require("../sim/weapons.ts");
 const { setWaveBanner, TEAM_LIVES } = require("../ai/waves.ts");
@@ -48,8 +48,7 @@ function handleMessage(ws: any, player: Player, msg: any): void {
   }
 
   if (msg.type === "setName") {
-    const raw = String(msg.name || "").trim();
-    player.name = raw.replace(/[^\w\sÀ-ɏ\-\.]/g, "").slice(0, 16) || "Pilot";
+    player.name = cleanName(msg.name) || "Pilot";
     const room = rooms[player.roomId];
     if (room && !room.online) broadcastRoom(room, { type: "roomUpdate", room });
     return;

@@ -278,11 +278,12 @@ function roomToggleReady() { if (S.uiState === "inRoom") roomSend({ type: "ready
 function roomSwitchTeam() { roomSend({ type: "switchTeam" }); }
 function roomLeave() { returnToLobby(); }
 
-// Cómo ha ido el acceso: el servidor vuelve a "/?login=ok|error|cancelled". Se lee una vez
-// y se limpia de la barra de direcciones.
-const loginResult = new URLSearchParams(location.search).get("login");
-if (loginResult) history.replaceState(null, "", location.pathname);
-function getAccount() { return { login: S.login, account: S.account, result: loginResult }; }
+// Cómo ha ido el acceso o el permiso para leer el nombre de Discord: el servidor vuelve a
+// "/?login=ok|error|cancelled" o "/?names=…". Se lee una vez y se limpia de la dirección.
+const loginQuery = new URLSearchParams(location.search);
+const loginResult = loginQuery.get("login"), namesResult = loginQuery.get("names");
+if (loginResult || namesResult) history.replaceState(null, "", location.pathname);
+function getAccount() { return { login: S.login, account: S.account, result: loginResult, names: namesResult }; }
 
 // ── Navegación del menú principal ──────────────
 let _menuScreen = "mainMenu";

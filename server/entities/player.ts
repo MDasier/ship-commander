@@ -298,7 +298,11 @@ function pushKill(room: Room, killer: Player | null, victim: Player, weapon: str
   if (room.killFeed.length > 6) room.killFeed.pop();
 }
 
-module.exports = {
+// Nombre visible: letras, números, espacios, guiones y puntos, hasta 16. Puede quedar vacío.
+const cleanName = (raw: unknown): string =>
+  String(raw ?? "").replace(/[^\w\sÀ-ɏ\-\.]/g, "").trim().slice(0, 16).trim();
+
+module.exports = { cleanName,
   createPlayer,
   applyShipStats,
   applyDamage,

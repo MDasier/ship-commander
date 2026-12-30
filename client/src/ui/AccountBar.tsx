@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "../hooks/useI18n";
 import { getAccount } from "../game";
+import DiscordName from "./DiscordName";
 
 // Acceso con Discord o Google. Si el servidor no los tiene configurados no se muestra nada
 // y se juega como invitado, igual que siempre.
 
-type Account = { login: string[]; account: string | null; result: string | null };
+type Account = { login: string[]; account: string | null; result: string | null; names: string | null };
 const NAMES: Record<string, string> = { discord: "Discord", google: "Google" };
 
-export default function AccountBar() {
+export default function AccountBar({ onName }: { onName: (name: string) => void }) {
   const { t } = useI18n();
   const [state, setState] = useState<Account>(() => getAccount());
   const [confirming, setConfirming] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [naming, setNaming] = useState(() => getAccount().names === "ok");
 
   useEffect(() => {
     const sync = () => setState({ ...getAccount() });
@@ -75,7 +77,15 @@ export default function AccountBar() {
           </div>
         </div>
       )}
-      {(failed || state.result === "error") && <p role="alert" className="m-0 mt-2 text-[14px] text-[#ff8a84]">{t("account.failed")}</p>}
+      {state.account === "discord" && (naming
+        ? <DiscordName onPick={onName} onClose={() => setNaming(false)} />
+        : (
+          <p className="m-0 mt-3 text-[14px] leading-relaxed text-gs-grey-2">
+            <a className="font-bold text-gs-gold-bright" href="/auth/discord/names">{t("discordName.open")}</a>
+            {" · "}{t("discordName.why")}
+          </p>
+        ))}
+      {(failed || state.result === "error" || state.names === "error") && <p role="alert" className="m-0 mt-2 text-[14px] text-[#ff8a84]">{t("account.failed")}</p>}
     </section>
   );
 }

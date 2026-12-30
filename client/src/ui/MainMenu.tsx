@@ -105,7 +105,7 @@ export default function MainMenu() {
           </div>
         </div>
 
-        <AccountBar />
+        <AccountBar onName={(n) => { setName(n); setPlayerName(n); setSaved(true); setTimeout(() => setSaved(false), 1800); }} />
 
         {/* Acciones — variante "Cuadr." (grid 2×2) del handoff */}
         <div className="grid w-full max-w-[560px] grid-cols-2 gap-3.5">

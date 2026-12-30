@@ -65,7 +65,7 @@ http://localhost:5173/auth/PROVEEDOR/callback     (desarrollo con Vite)
 
 1. En <https://discord.com/developers/applications>, **New Application**.
 2. En **OAuth2**, añadir las tres direcciones de retorno en **Redirects** y guardar.
-3. Copiar **Client ID** y **Client Secret** (con **Reset Secret**).
+3. Copiar **Client ID** y **Client Secret** (con **Reset Secret**). El botón «Usar mi nombre de Discord» no necesita ninguna configuración más.
 
 ### 3. Google
 

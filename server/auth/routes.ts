@@ -1,11 +1,13 @@
 // Rutas de acceso: /auth/<proveedor> manda al proveedor, /auth/<proveedor>/callback
 // recibe la vuelta y abre la sesión, y /auth/logout y /auth/delete la cierran o borran
-// la cuenta. Flujo OAuth con código, state y PKCE.
+// la cuenta. Flujo OAuth con código, state y PKCE. /auth/discord/names repite el viaje con
+// más permisos, solo para elegir el nombre (names.ts): no abre sesión.
 
 const crypto = require("crypto");
 const { PROVIDERS, enabled } = require("./providers.ts");
 const { sign, verify, cookies, cookie, sameOrigin } = require("./session.ts");
 const accounts = require("./accounts.ts");
+const names = require("./names.ts");
 
 const SESSION_DAYS = 30;
 
@@ -25,24 +27,25 @@ function redirect(res: any, to: string, setCookies: string[] = []): void {
   res.end();
 }
 
-function start(req: any, res: any, name: string): void {
+function start(req: any, res: any, name: string, forNames = false): void {
   const base = baseUrl(req), p = PROVIDERS[name];
   const state = crypto.randomBytes(24).toString("base64url"), verifier = crypto.randomBytes(48).toString("base64url");
   const q = new URLSearchParams({
-    client_id: p.clientId!, response_type: "code", scope: p.scope, state,
+    client_id: p.clientId!, response_type: "code", scope: forNames ? names.SCOPE : p.scope, state,
     redirect_uri: `${base}/auth/${name}/callback`,
     code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
   });
-  redirect(res, `${p.authorize}?${q}`, [cookie("sc_oauth", sign({ name, state, verifier }, 600), 600, base.startsWith("https"))]);
+  redirect(res, `${p.authorize}?${q}`, [cookie("sc_oauth", sign({ name, state, verifier, forNames }, 600), 600, base.startsWith("https"))]);
 }
 
 async function callback(req: any, res: any, name: string, query: URLSearchParams): Promise<void> {
   const base = baseUrl(req), secure = base.startsWith("https"), p = PROVIDERS[name];
   const clear = cookie("sc_oauth", "", 0, secure);
+  const saved = verify(cookies(req).sc_oauth);
+  const back = saved?.forNames ? "/?names=" : "/?login=";
   try {
-    const saved = verify(cookies(req).sc_oauth);
     if (!saved || saved.name !== name || saved.state !== query.get("state")) throw new Error("state");
-    if (!query.get("code")) { redirect(res, "/?login=cancelled", [clear]); return; }
+    if (!query.get("code")) { redirect(res, `${back}cancelled`, [clear]); return; }
 
     const r = await fetch(p.token, {
       method: "POST",
@@ -54,14 +57,19 @@ async function callback(req: any, res: any, name: string, query: URLSearchParams
       signal: AbortSignal.timeout(10000),
     });
     if (!r.ok) throw new Error(`token ${r.status}`);
-    const userId = await p.userId(await r.json());
+    const token: any = await r.json();
+    if (saved.forNames) {
+      redirect(res, `${back}ok`, [clear, cookie("sc_names", await names.openNames(token.access_token), names.MINUTES * 60, secure)]);
+      return;
+    }
+    const userId = await p.userId(token);
     if (!/^[\w-]{1,255}$/.test(String(userId))) throw new Error("user id");
 
     const days = SESSION_DAYS * 86400;
     redirect(res, "/?login=ok", [clear, cookie("sc_session", sign({ a: `${name}:${userId}` }, days), days, secure)]);
   } catch (e: any) {
     console.warn(`Acceso con ${name} fallido: ${e?.message}`);      // sin datos del usuario
-    redirect(res, "/?login=error", [clear]);
+    redirect(res, `${back}error`, [clear]);
   }
 }
 
@@ -83,9 +91,10 @@ function handleAuthRequest(req: any, res: any): boolean {
     return true;
   }
 
+  if (name === "names") { void names.handleNames(req, res, step); return true; }
   if (req.method !== "GET" || !loginProviders().includes(name)) { res.writeHead(404); res.end("Not found"); return true; }
   if (step === "callback") void callback(req, res, name, new URLSearchParams(search));
-  else start(req, res, name);
+  else start(req, res, name, name === "discord" && step === "names");
   return true;
 }
 
