@@ -36,7 +36,10 @@ export function createView(before) {
   // El interior cuelga de la cámara, ampliado para que quede por delante del plano cercano
   const cabin = new THREE.Group(); cabin.scale.setScalar(CABIN); camera.add(cabin); scene.add(camera);
   const sun = new THREE.DirectionalLight(0xffffff, 2.7);
-  scene.add(sun, sun.target, new THREE.HemisphereLight(0x8fb0e0, 0x2a2018, 0.12));
+  scene.add(sun, sun.target, new THREE.HemisphereLight(0x8fb0e0, 0x3a2c20, 0.3));
+  // Faros de la nave: sin ellos, las rocas a contraluz son manchas negras
+  const lamp = new THREE.SpotLight(0xdce8ff, 950, 1700, 0.62, 0.85, 1);
+  lamp.position.set(0, -3, -14); lamp.target.position.set(0, -3, -400); camera.add(lamp, lamp.target);
   const muzzleLight = new THREE.PointLight(0xffa050, 0, 900, 1.4);
   scene.add(muzzleLight);
 
@@ -86,7 +89,7 @@ export function createView(before) {
     if (rocks) { rocks.group.traverse((o) => o.isInstancedMesh && o.dispose()); scene.remove(rocks.group); }
     sky = buildSky(renderer, S.online?.zone.id ?? "rift");
     scene.add(sky.group);
-    scene.background = sky.background; scene.environment = sky.environment; scene.environmentIntensity = 0.5;
+    scene.background = sky.background; scene.environment = sky.environment; scene.environmentIntensity = 0.8;
     scene.fog = new THREE.FogExp2(sky.cfg.fog, 0.000085);
     sun.color.set(sky.cfg.sun);
 

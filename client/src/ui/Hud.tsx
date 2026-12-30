@@ -45,6 +45,7 @@ const TOOL_LEGEND = [
   { cap: "key.click", label: "online.legLaser" },
   { cap: "key.wheel", label: "online.legPower" },
 ];
+const SALVAGE_LEGEND = { action: "section", label: "section.change" };
 const FIXED_LEGEND: { cap: string; label: string }[] = [
   { cap: "Tab", label: "controls.fxScore" },
   { cap: "F1", label: "controls.fxMobi" },
@@ -66,22 +67,22 @@ function ControlLegend() {
   // Re-render al reasignar una tecla (bindingText lee el binding vivo).
   useEffect(() => onBindingsChange(() => bump((x) => x + 1)), []);
   // La nave cambia en el hangar: se mira de vez en cuando qué controles tiene la actual
-  const [tool, setTool] = useState(false);
+  const [tool, setTool] = useState<string | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setTool(!!getOnline() && !!getAllShips()?.[getMe()?.shipType]?.tool), 500);
+    const id = setInterval(() => setTool((getOnline() && getAllShips()?.[getMe()?.shipType]?.tool) || null), 500);
     return () => clearInterval(id);
   }, []);
   return (
     <div className="absolute bottom-6 right-6 flex flex-col items-end gap-1.5 text-right">
       <span className="gs-eyebrow text-gs-grey-3">{t("hud.legend")}</span>
       <div className="flex flex-col items-end gap-1">
-        {tool && TOOL_LEGEND.map((r) => (
+        {tool && tool !== "repair" && TOOL_LEGEND.map((r) => (
           <div key={r.cap} className="flex items-center gap-2 text-[12px]">
             <span className="text-gs-grey-2">{t(r.label)}</span>
             <Cap>{t(r.cap)}</Cap>
           </div>
         ))}
-        {(getOnline() ? [...ONLINE_LEGEND, ...ACTION_LEGEND] : ACTION_LEGEND).map((r) => (
+        {(getOnline() ? [...(tool === "salvage" ? [SALVAGE_LEGEND] : []), ...ONLINE_LEGEND, ...ACTION_LEGEND] : ACTION_LEGEND).map((r) => (
           <div key={r.action} className="flex items-center gap-2 text-[12px]">
             <span className="text-gs-grey-2">{t(r.label)}</span>
             <Cap>{bindingText(r.action)}</Cap>

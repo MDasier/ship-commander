@@ -46,7 +46,7 @@ function discover(p: Player, room: Room, s: Signal): void {
     const parts = Math.min(rnd(1, 3), (p.cargoMax ?? 0) - cargoUsed(p));
     if (parts > 0) prof.cargo.parts = (prof.cargo.parts ?? 0) + parts;
   }
-  if (s.kind === "derelict") addWreck(room, s.x + 120, s.y + 60, "capital", { scrap: 24, parts: rnd(5, 9) });
+  if (s.kind === "derelict") addWreck(room, s.x + 120, s.y + 60, "capital", { scrap: 24, parts: rnd(5, 9) }, false, 1, 0.8);
   if (s.kind === "ambush") {
     credits = rnd(500, 900);
     for (let i = 0; i < 2; i++) { const b = spawnPirate(room, "interceptor", { x: s.x + 500, y: s.y }); b.minion = true; }

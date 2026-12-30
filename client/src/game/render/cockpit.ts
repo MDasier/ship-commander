@@ -326,7 +326,7 @@ function drawWork(screen, me) {
       label(i18nt(`ore.${item}`), cx + 32, y, "#d7e2ee", 25, "left", 600, c);
       label(String(n), cx + bw * 0.44, y, "#fff", 28, "right", 800, c);
     });
-    label(`${me.online?.credits?.toLocaleString?.() ?? 0} cr`, x + bw, h - 26, "#ffc619", 30, "right", 800, c);
+    label(`${me.online?.credits?.toLocaleString?.() ?? 0} cr`, x + bw, h * 0.88, "#ffc619", 28, "right", 800, c);
   } else {
     bar(c, x, h * 0.2, bw, i18nt("cockpit.cannon"), S.weaponHeat, 100, S.weaponOverheated ? "#ff4455" : "#ffb347");
     const cd = me.missileCooldown ?? 0;
@@ -334,7 +334,7 @@ function drawWork(screen, me) {
     label(cd > 0 ? `${Math.ceil(cd / 60)} s` : i18nt("common.ready"), x + bw, h * 0.52, cd > 0 ? "#ffb347" : "#5cf0a5", 29, "right", 800, c);
     if (me.maxFlares) { label(i18nt("hud.flares"), x, h * 0.7, "#9fb3c8", 25, "left", 600, c); label(`${me.flaresLeft ?? 0}/${me.maxFlares}`, x + bw, h * 0.7, "#f2f7ff", 29, "right", 800, c); }
     const t = S.players[S.targetId];
-    label(t ? t.name : i18nt("cockpit.noTarget"), x, h - 26, t ? "#ffc619" : "#6f8196", 27, "left", 800, c);
+    label(t ? t.name : i18nt("cockpit.noTarget"), x, h * 0.88, t ? "#ffc619" : "#6f8196", 26, "left", 800, c);
   }
   end(screen, c, w, h);
 }

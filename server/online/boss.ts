@@ -269,7 +269,7 @@ function payBoss(b: Player, room: Room): void {
     notifyPlayer(p.id, "boss.reward", { n: B.CREDITS });
   }
   room.hazards = [];
-  addWreck(room, b.x, b.y, "capital", { scrap: 20, parts: 12, heliox: 15 });
+  addWreck(room, b.x, b.y, "capital", { scrap: 20, parts: 12, heliox: 15 }, false, 1, 1);
   broadcastRoom(room, { type: "banner", key: "boss.down", tone: "good" });
 }
 

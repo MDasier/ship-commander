@@ -14,7 +14,7 @@ export default function Toast() {
       const { key, vars } = (e as CustomEvent<{ key: string; vars?: Record<string, unknown> }>).detail;
       // Facciones, mercancías y estaciones viajan por id: se traducen antes de meterlas en la frase
       const shown = { ...vars };
-      for (const [k, prefix] of [["faction", "faction"], ["item", "ore"], ["station", "station"]]) {
+      for (const [k, prefix] of [["faction", "faction"], ["item", "ore"], ["station", "station"], ["module", "module"]]) {
         if (shown[k]) shown[k] = i18nt(`${prefix}.${shown[k]}`);
       }
       setMsg({ id: Date.now(), text: i18nt(key, shown) });

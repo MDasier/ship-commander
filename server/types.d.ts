@@ -38,6 +38,15 @@ interface ZoneGate {
   to: string;
 }
 
+// Pieza única sacada de un resto (server/online/modules.ts).
+interface ShipModule {
+  id: string;
+  kind: string;
+  tier: number;        // 1..3
+  ship?: string;       // nave en la que está montado
+  lost?: boolean;      // perdido al morir, recuperable pagando
+}
+
 // Restos de una nave (server/online/wrecks.ts).
 interface Wreck {
   id: number;
@@ -49,6 +58,7 @@ interface Wreck {
   max: number;
   until: number;
   derelict: boolean;
+  core?: { kind: string; tier: number; work: number } | null;   // módulo del núcleo y avance al extraerlo
   z?: number;
   crack?: number;
 }
@@ -119,6 +129,7 @@ interface OnlineProfile {
   talents: Record<string, number>;
   missions: Mission[];
   board: { zone: string; at: number; offers: Mission[] } | null;
+  modules: ShipModule[];
   jobs: Array<{ id: string; zone: string; item: string; n: number; startAt: number; readyAt: number; told?: boolean }>;  // refinería
   story: number;                                      // siguiente capítulo
   logs: number[];                                     // entradas de la bitácora encontradas
@@ -324,6 +335,7 @@ interface Player {
   fixedZ?: boolean;
   immune?: boolean;            // no recibe daño (jefe con pilones en pie)
   exposed?: number;            // ticks recibiendo daño extra (jefe interrumpido)
+  section?: string;            // parte del resto que se desguaza: hull | bay | core
   mineCrack?: number;          // grieta de la roca que se está minando
   cast?: { kind: string; t: number; max: number; left?: number } | null;
   online?: OnlineProfile;

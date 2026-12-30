@@ -59,7 +59,10 @@ export default function RefineryTab({ prof, info, market, zone }: TabProps) {
               <div key={m} className="flex flex-col gap-1.5 rounded-gs bg-black/25 p-4">
                 <span className="text-[16px] font-bold">{t(`method.${m}`)}</span>
                 <span className="text-[14px] text-gs-grey-2">{t("refinery.gives", { n: q.out })} · {time(q.seconds)}</span>
-                <span className="text-[14px] text-gs-green">{t("refinery.worth", { n: (q.out * best(`${item}_r`)).toLocaleString() })}</span>
+                {/* En rojo si, descontada la tarifa, daría menos que venderlo tal cual */}
+                <span className={`text-[14px] ${q.out * best(`${item}_r`) - q.fee > (info.cargoValue[item] ?? 0) ? "text-gs-green" : "text-[#ff8a84]"}`}>
+                  {t("refinery.worth", { n: (q.out * best(`${item}_r`)).toLocaleString() })}
+                </span>
                 <button
                   className="gs-btn mt-2 py-2 text-[14px]"
                   disabled={prof.credits < q.fee || jobs.length >= max}

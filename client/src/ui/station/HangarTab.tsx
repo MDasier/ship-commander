@@ -4,6 +4,8 @@ import { ORE_COLORS } from "../../game/render/online";
 import { ShipPreview } from "../ds";
 import { money, type TabProps } from "./types";
 
+const TIER_COLORS = ["", "#7dc8ff", "#c08bff", "#ffb347"];
+
 // Naves, reparación, bodega y mejoras de la nave activa.
 export default function HangarTab({ me, prof, info, catalog, ships, market, zone }: TabProps) {
   const { t } = useI18n();
@@ -13,6 +15,7 @@ export default function HangarTab({ me, prof, info, catalog, ships, market, zone
   const cargoValue = sellable.reduce((s, [item]) => s + (info.cargoValue[item] ?? 0), 0);
   const used = cargo.reduce((s, [, n]) => s + n, 0);
   const mounted = prof.upgrades[type] ?? {};
+  const fitted = prof.modules.filter((m) => m.ship === type && !m.lost);
   const forSale = Object.keys(info.ships).filter((id) => !prof.owned.includes(id));
   const slots = Object.entries(catalog.upgrades).filter(([, u]) => !u.ships || u.ships.includes(type));
 
@@ -130,6 +133,37 @@ export default function HangarTab({ me, prof, info, catalog, ships, market, zone
                 >
                   {full ? t("online.max") : money(info.upgrades[id])}
                 </button>
+              </div>
+            );
+          })}
+        </section>
+
+        {/* Módulos sacados de los restos: dos por nave, de tipos distintos */}
+        <section className="gs-panel flex flex-col gap-2.5 p-4">
+          <span className="gs-eyebrow text-gs-grey-3">{t("module.title")} ({fitted.length}/{info.modules.slots})</span>
+          {prof.modules.length === 0 && <p className="m-0 text-[14px] text-gs-grey-3">{t("module.none")}</p>}
+          {prof.modules.map((m) => {
+            const on = m.ship === type && !m.lost;
+            const blocked = !on && (fitted.length >= info.modules.slots || fitted.some((f) => f.kind === m.kind));
+            return (
+              <div key={m.id} className={`flex items-center gap-2.5 ${m.lost ? "opacity-45" : ""}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-bold" style={{ color: TIER_COLORS[m.tier] }}>{t(`module.${m.kind}`)} {"★".repeat(m.tier)}</div>
+                  <div className="text-[13px] text-gs-grey-3">
+                    {t(`module.${m.kind}.desc`, { n: Math.round(info.modules.bonus[m.tier] * 100) })}
+                    {m.lost ? ` · ${t("module.lost")}` : m.ship && !on ? ` · ${ships[m.ship]?.label}` : ""}
+                  </div>
+                </div>
+                {!m.lost && (
+                  <button className={`gs-btn min-h-9 px-3 py-1.5 text-[14px] ${on ? "border-gs-gold-bright" : ""}`} disabled={blocked} onClick={() => onlineSend("module", { id: m.id })}>
+                    {t(on ? "module.remove" : "module.fit")}
+                  </button>
+                )}
+                {!m.ship && (
+                  <button className="gs-btn gs-btn-ghost min-h-9 px-2.5 py-1.5 text-[13px]" onClick={() => onlineSend("sellModule", { id: m.id })}>
+                    {money(info.modules.sell[m.tier])}
+                  </button>
+                )}
               </div>
             );
           })}

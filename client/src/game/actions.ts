@@ -113,6 +113,14 @@ export function toggleTool() {
   ws.send(JSON.stringify({ type: "online", action: "mine", on: S.toolOn }));
 }
 
+// Magpie: pasa a la siguiente parte del resto (casco → bodega → núcleo).
+export function nextSection() {
+  const me = getMe(), order = ["hull", "bay", "core"];
+  if (!S.online || S.shipMeta?.[me?.shipType]?.tool !== "salvage") return;
+  const id = order[(order.indexOf(me.section ?? "hull") + 1) % order.length];
+  ws.send(JSON.stringify({ type: "online", action: "section", id }));
+}
+
 // Potencia del láser con la rueda: pasos del 4 %, o del 1 % con Mayús para afinar.
 export function nudgePower(dir: number, fine: boolean) {
   S.toolPower = Math.max(0.05, Math.min(1, Math.round((S.toolPower + dir * (fine ? 0.01 : 0.04)) * 100) / 100));

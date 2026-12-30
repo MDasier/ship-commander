@@ -5,6 +5,7 @@
 const CFG = require("../config");
 const { applyShipStats } = require("../entities/player.ts");
 const { notifyPlayer } = require("../net/broadcast.ts");
+const { moduleBonus } = require("./modules.ts");
 const { FACTIONS, rankOf, TALENTS, MAX_LEVEL, xpToNext } = require("./catalog.ts");
 
 const STARTER_SHIPS = ["miner", "fighter"];
@@ -25,6 +26,7 @@ function ensureProfile(p: Player): OnlineProfile {
       talents: {},
       missions: [],
       board: null,
+      modules: [],
       jobs: [],
       story: 0,
       logs: [],
@@ -95,17 +97,18 @@ function applyOnlineStats(p: Player): void {
   applyShipStats(p);
   const ship = CFG.SHIP_TYPES[p.shipType];
   const t = (id: string): number => 1 + talentBonus(p, id);
+  const mod = (kind: string): number => 1 + moduleBonus(p, kind);
 
-  p.maxHp      = Math.round(p.maxHp * t("plating"));
+  p.maxHp      = Math.round(p.maxHp * t("plating") * mod("armor"));
   p.hp         = p.maxHp;
-  p.maxShield  = Math.round((p.maxShield ?? 0) * upgradeMult(p, "shield") * t("capacitor"));
+  p.maxShield  = Math.round((p.maxShield ?? 0) * upgradeMult(p, "shield") * t("capacitor") * mod("core"));
   p.shield     = p.maxShield;
-  p.shieldRegenPerTick = (p.shieldRegenPerTick ?? 0) * t("recharge");
-  p.thrustVal  = (p.thrustVal ?? 0) * upgradeMult(p, "engine") * t("afterburner");
-  p.maxSpeed   = (ship.onlineSpeed ?? CFG.ONLINE.MAX_SPEED) * t("afterburner");
+  p.shieldRegenPerTick = (p.shieldRegenPerTick ?? 0) * t("recharge") * mod("core");
+  p.thrustVal  = (p.thrustVal ?? 0) * upgradeMult(p, "engine") * t("afterburner") * mod("drive");
+  p.maxSpeed   = (ship.onlineSpeed ?? CFG.ONLINE.MAX_SPEED) * t("afterburner") * mod("drive");
 
-  p.damageMult   = t("gunnery");
-  p.missileMult  = t("payload");
+  p.damageMult   = t("gunnery") * mod("cannon");
+  p.missileMult  = t("payload") * mod("cannon");
   p.bulletDamage = Math.round((p.bulletDamage ?? CFG.BULLET_DAMAGE) * p.damageMult);
   p.missileCooldownBase = Math.round((p.missileCooldownBase ?? 0) * (1 - talentBonus(p, "loader")));
   p.threatMult   = t("presence");

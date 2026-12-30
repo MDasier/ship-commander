@@ -3,7 +3,9 @@ import type { Mission } from "../../game/missions";
 import type { ShipMeta } from "../ds";
 
 export type Levels = Record<string, number>;
+export type ShipModule = { id: string; kind: string; tier: number; ship?: string; lost?: boolean };
 export type Profile = {
+  modules: ShipModule[];
   credits: number; owned: string[]; upgrades: Record<string, Levels>; lost: Record<string, Levels>;
   cargo: Record<string, number>; rep: Record<string, number>; level: number; xp: number; talents: Levels;
   story: number; logs: number[];
@@ -24,6 +26,7 @@ export type StationInfo = {
   story: { next: { contact: string; mission: Mission } | null; total: number };
   logs: number;
   points: number; respec: number; repair: number; recover: number;
+  modules: { slots: number; bonus: number[]; sell: number[] };
   shop: Record<string, { stock: number; unit: number; some: number; someCost: number; max: number; maxCost: number }>;
   refinery: {
     max: number;

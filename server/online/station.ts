@@ -16,6 +16,7 @@ const {
   learnTalent, freePoints,
 } = require("./profile.ts");
 const { valueOf, sellTo, buy, shopFor } = require("./market.ts");
+const { toggleModule, sellModule, lostModules, restoreModules, restorePrice } = require("./modules.ts");
 const { startJob, collectJob, refineryInfo } = require("./refinery.ts");
 
 function pay(prof: OnlineProfile, price: number): boolean {
@@ -116,14 +117,22 @@ function stationAction(p: Player, room: Room, msg: any): void {
     }
 
     case "recover": {
-      const lost = prof.lost[p.shipType];
-      if (!lost || !pay(prof, recoverPrice(p, lost))) return;
+      const lost = prof.lost[p.shipType] ?? {};
+      if (!Object.keys(lost).length && !lostModules(p).length) return;
+      if (!pay(prof, recoverPrice(p, lost) + restorePrice(p))) return;
+      restoreModules(p);
       const mounted = (prof.upgrades[p.shipType] ??= {});
       for (const [u, lvl] of Object.entries(lost) as Array<[string, number]>) mounted[u] = Math.max(mounted[u] ?? 0, lvl);
       delete prof.lost[p.shipType];
       refit(p);
       return;
     }
+
+    case "module":
+      if (toggleModule(p, id)) refit(p);
+      return;
+
+    case "sellModule": sellModule(p, id); return;
 
     case "talent":
       if (learnTalent(p, id)) refit(p);
@@ -161,7 +170,8 @@ function stationInfo(p: Player, room: Room): Record<string, unknown> {
     points: freePoints(p),
     respec: O.RESPEC_PRICE,
     repair: repairPrice(p),
-    recover: lost ? recoverPrice(p, lost) : 0,
+    recover: recoverPrice(p, lost) + restorePrice(p),
+    modules: { slots: O.MODULES.SLOTS, bonus: O.MODULES.BONUS, sell: O.MODULES.SELL },
     // Lo que daría la estación por todo lo que se lleva de cada cosa
     cargoValue: Object.fromEntries((Object.entries(p.online!.cargo) as Array<[string, number]>)
       .filter(([item]) => item !== "crate").map(([item, n]) => [item, valueOf(p, zoneId, item, n)])),

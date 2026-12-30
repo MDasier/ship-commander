@@ -20,6 +20,7 @@ const { scan, stepExplore } = require("./explore.ts");
 const { stepEvents } = require("./events.ts");
 const { stepMarket, inspect } = require("./market.ts");
 const { stepJobs } = require("./refinery.ts");
+const { loseModules } = require("./modules.ts");
 const { stepAltitude } = require("./altitude.ts");
 const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
@@ -121,6 +122,7 @@ function settleDeath(p: Player): void {
   onCargoLost(p);
   prof.credits -= Math.min(prof.credits, Math.ceil(p.maxHp * CFG.ONLINE.REPAIR_COST_PER_HP));
 
+  loseModules(p);
   const mounted = prof.upgrades[p.shipType];
   if (mounted && Object.keys(mounted).length) {
     // Si ya había mejoras sin recuperar, se queda el nivel más alto de cada una
@@ -288,6 +290,7 @@ function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boole
     else if (msg.action === "groupAccept") groups.accept(p);
     else if (msg.action === "groupLeave") groups.leave(p);
     else if (msg.action === "mine") p.mining = !!msg.on && !p.docked;
+    else if (msg.action === "section") { if (Object.hasOwn(CFG.ONLINE.SECTIONS, String(msg.id))) p.section = String(msg.id); }
     else if (msg.action === "power") p.minePower = Math.max(0.05, Math.min(1, Number(msg.value) || CFG.ONLINE.MINING_POWER));
     else if (msg.action === "scan") { if (!p.docked) scan(p, room); }
     else if (msg.action === "weapons") p.weaponsFree = !!msg.on;

@@ -109,7 +109,7 @@ export function buildInterior(turret, scale) {
   const lamp = new THREE.PointLight(0xffd9a0, 0.6 * reach, 3 * scale, 1.6); lamp.position.set(0, 0.62, -0.45);
   root.add(glow, lamp);
   // Más reflejo que en el exterior, y sin la niebla del espacio
-  root.traverse((o) => { if (o.material) { o.material.fog = false; if ("envMapIntensity" in o.material) o.material.envMapIntensity = 2.2; } });
+  root.traverse((o) => { if (o.material) { o.material.fog = false; if ("envMapIntensity" in o.material) o.material.envMapIntensity = 1.4; } });
 
   return { root, stick, guns, screens: { left, mid, right }, y };
 }

@@ -58,7 +58,9 @@ desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
 - [x] 3.5 Transporte de contenedores y carguero Mule, con segunda estación (Last Light)
 - [x] 3.6 Nivel de piloto y talentos en cuatro ramas
 - [x] 3.8 Mercado vivo: precios por estación que varían, bajan al vender mucho y suben por escasez
-- [ ] 3.9 Comprar mercancía en una estación para revenderla en otra
+- [x] 3.9 Comercio entre estaciones, con almacén limitado y contrabando con registros
+- [x] 3.10 Refinería con tres métodos y encargos que esperan en la estación
+- [x] 3.11 Desguace por partes (casco, bodega y núcleo) y módulos para las naves
 - [ ] 3.7 Patrullas de la Harbor Watch que persigan a los criminales
 
 ## Fase 4: trinidad y jefes

@@ -13,7 +13,7 @@
 import { S } from "./state";
 import { ws } from "./net";
 import { PING_COOLDOWN_MS, CFG_RESPAWN_DELAY } from "./constants";
-import { hasTool, nudgePower, toggleTool } from "./actions";
+import { hasTool, nextSection, nudgePower, toggleTool } from "./actions";
 import {
   initAudio, playMissileSound, playAlertSound,
   playPingSound, playBeamReadySound, playAbilityReadySound,
@@ -195,6 +195,8 @@ export function installInput(deps: InputDeps) {
     if (S.online && bindings.weapons && key === bindings.weapons && !e.repeat) {
       ws.send(JSON.stringify({ type: "online", action: "weapons", on: !getMe()?.weaponsFree }));
     }
+
+    if (bindings.section && key === bindings.section && !e.repeat) nextSection();
 
     if (bindings.cockpit && key === bindings.cockpit && !e.repeat) toggleCockpit();
 

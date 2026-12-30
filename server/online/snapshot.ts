@@ -6,7 +6,7 @@
 const CFG = require("../config");
 const { clients } = require("../state.ts") as { clients: Map<string, any> };
 const { stationInfo } = require("./station.ts");
-const { wreckLeft } = require("./wrecks.ts");
+const { wreckLeft, hullLeft, bayLeft } = require("./wrecks.ts");
 const { wingsOf } = require("./wings.ts");
 const { members } = require("./groups.ts");
 const { signalsFor } = require("./explore.ts");
@@ -22,7 +22,7 @@ const PUBLIC_FIELDS = [
 
 const OWN_FIELDS = [
   "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
-  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineCrack", "mineGoal", "mineSweet", "minePower", "mining", "mineLock", "weaponsFree", "abilityCd", "probe",
+  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineCrack", "mineGoal", "mineSweet", "minePower", "mining", "mineLock", "weaponsFree", "abilityCd", "probe", "section",
 ] as const;
 
 const round = (v: unknown): unknown =>
@@ -84,7 +84,7 @@ function sendSnapshots(room: Room, step: number): void {
       empPulses: near(room.empPulses),
       mines: near(room.mines),
       flare: near(room.flare),
-      wrecks: near(room.wrecks ?? []).map(w => ({ id: w.id, x: w.x, y: w.y, z: w.z ?? 0, angle: round(w.angle), shipType: w.shipType, left: wreckLeft(w), max: w.max })),
+      wrecks: near(room.wrecks ?? []).map(w => ({ id: w.id, x: w.x, y: w.y, z: w.z ?? 0, angle: round(w.angle), shipType: w.shipType, left: wreckLeft(w), hull: hullLeft(w), bay: bayLeft(w), core: w.core ? { kind: w.core.kind, tier: w.core.tier, f: round(w.core.work / CFG.ONLINE.MODULES.CORE_WORK) } : null })),
       event: room.event ? { kind: room.event.kind, x: round(room.event.x), y: round(room.event.y) } : null,
       hazards: room.hazards ?? [],
       killFeed: room.killFeed,

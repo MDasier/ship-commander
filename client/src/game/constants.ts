@@ -19,6 +19,7 @@ const DEFAULT_BINDINGS = {
   weapons: "g",
   ascend: " ",
   descend: "shift",
+  section: "t",
 };
 
 const BINDING_LABELS = {
@@ -37,6 +38,7 @@ const BINDING_LABELS = {
   weapons: "Seguro de armas (Online)",
   ascend: "Subir (cabina)",
   descend: "Bajar (cabina)",
+  section: "Parte a desguazar (Magpie)",
 };
 
 // Teclas que no se pueden asignar (fijas)

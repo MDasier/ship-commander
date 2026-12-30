@@ -418,6 +418,31 @@ function focusedOre(me) {
   return best;
 }
 
+// Ficha de un resto para la Magpie: sus tres partes, cuál se está desguazando y qué hay.
+const TIER_COLORS = [null, "#7dc8ff", "#c08bff", "#ffb347"];
+function drawWreckInfo(me, camX, camY) {
+  const near = S.wrecks.map(w => ({ w, d: Math.hypot(w.x - me.x, w.y - me.y) })).filter(o => o.d < 800).sort((a, b) => a.d - b.d)[0];
+  if (!near) return;
+  const w = near.w, pos = S.cockpitOn ? cockpitPoint(w.x, w.y, w.z ?? 0) : worldToScreen(w.x, w.y, camX, camY);
+  if (!pos) return;
+  // Al lado del resto, hacia fuera, para no tapar ni la nave ni el radar
+  const width = 300, side = pos.x < canvas.width / 2 ? -1 : 1;
+  const x = S.cockpitOn ? canvas.width / 2 : Math.max(width / 2 + 20, Math.min(canvas.width - width / 2 - 20, pos.x + side * (width / 2 + 70)));
+  const y = S.cockpitOn ? canvas.height * 0.13 : pos.y - 28;
+  const picked = me.section ?? "hull";
+  ctx.fillStyle = "rgba(10,8,18,0.82)"; ctx.fillRect(x - width / 2, y - 20, width, 98);
+  const rows = [["hull", w.hull ? `${w.hull}` : "—", "#c3ccd8"], ["bay", w.bay ? `${w.bay}` : "—", "#6ff0d0"],
+    ["core", w.core ? `${i18nt(`module.${w.core.kind}`)} ${"★".repeat(w.core.tier)}` : "—", w.core ? TIER_COLORS[w.core.tier] : "#7c8596"]];
+  rows.forEach(([id, value, color], i) => {
+    const ry = y + i * 23, on = id === picked;
+    if (on) { ctx.fillStyle = "rgba(255,198,25,0.2)"; ctx.fillRect(x - width / 2, ry - 16, width, 22); }
+    if (id === "core" && w.core?.f) { ctx.fillStyle = "rgba(255,179,71,0.35)"; ctx.fillRect(x - width / 2, ry - 16, width * w.core.f, 22); }
+    text(i18nt(`section.${id}`), x - width / 2 + 12, ry, on ? "#ffc619" : "#d9d9d9", `${on ? "bold " : ""}14px ${FONT}`, "left");
+    text(value, x + width / 2 - 12, ry, color, `bold 14px ${FONT}`, "right");
+  });
+  text(`[${bindingText("section")}] ${i18nt("section.change")}`, x, y + 71, "#9aa3b2", `13px ${FONT}`);
+}
+
 // Ficha de la roca: mineral, precio por unidad y lo que vale lo que le queda.
 function drawOreInfo(me, camX, camY) {
   const a = focusedOre(me);
@@ -694,6 +719,7 @@ export function drawOnlineHud(camX, camY) {
 
     const tool = S.shipMeta?.[me.shipType]?.tool;
     if (tool === "mine") drawOreInfo(me, camX, camY);
+    if (tool === "salvage") drawWreckInfo(me, camX, camY);
     drawLaw(me);
     drawHeatGauge(me);
     if (!S.cockpitOn) {                   // en cabina, láser y bodega van en el salpicadero

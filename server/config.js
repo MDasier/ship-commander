@@ -427,6 +427,18 @@ const DEFAULTS = {
     EVENT_EVERY_MS: 210000,
     STORM_MS: 70000,
     CONVOY_REWARD: 1100,
+    // Módulos de nave: mejora por nivel (1..3), precio de venta y extracción del núcleo
+    MODULES: {
+      SLOTS: 2, MAX: 24, CORE_WORK: 8,
+      BONUS: [0, 0.07, 0.13, 0.21],
+      SELL: [0, 450, 1300, 3400],
+    },
+    // Partes de un resto. Como en las rocas: hard, unstable y sweet
+    SECTIONS: {
+      hull: { hard: 0.50, unstable: 0.03, sweet: [0.45, 0.85] },
+      bay:  { hard: 0.64, unstable: 0.08, sweet: [0.50, 0.80] },
+      core: { hard: 0.82, unstable: 0.20, sweet: [0.60, 0.80], rate: 0.6 },
+    },
     // Refinería. yield: unidades que salen por cada una que entra. fee: parte del valor
     // que se paga. base + perUnit: segundos que tarda.
     REFINERY: {

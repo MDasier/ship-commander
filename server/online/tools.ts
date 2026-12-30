@@ -10,7 +10,8 @@ const { applyDamage, killPlayer } = require("../entities/player.ts");
 const { broadcastRoom, notifyPlayer } = require("../net/broadcast.ts");
 const { FPS } = require("../constants.ts");
 const { cargoUsed, addXp } = require("./profile.ts");
-const { harvestWreck, wreckLeft } = require("./wrecks.ts");
+const { harvestWreck, hullLeft, bayLeft } = require("./wrecks.ts");
+const { giveModule } = require("./modules.ts");
 const { heal, isAlly } = require("./abilities.ts");
 
 // Fuente de material alcanzada por el láser. `item` es null si está agotada.
@@ -19,11 +20,13 @@ interface Source {
   y: number;
   z: number;
   item: string | null;
+  traits: { unstable: number; sweet: [number, number]; rate?: number };
+  weightless?: boolean;      // no ocupa bodega (módulos)
   resist: number;            // potencia que pide: a más resistencia, menos calienta
   seed: number;              // desfasa la oscilación de cada blanco
   body: { crack?: number };  // quien se agrieta (la roca o el resto de nave)
   blast: number;             // daño si explota
-  take(): string;            // extrae una unidad y devuelve qué era
+  take(): string;            // extrae una unidad y devuelve qué era ("" si no va a la bodega)
   burst(): void;             // explota: se pierde lo que quedaba
 }
 
@@ -73,18 +76,26 @@ function aimAt(p: Player, room: Room, tool: string): Source | null {
   if (tool === "salvage") {
     const w = raycast(p, room.wrecks ?? [], () => 40, o => o.z ?? 0, range);
     if (w && (!rock || w.t < rock.t)) {
+      const part = p.section ?? "hull", s = CFG.ONLINE.SECTIONS[part], core = w.hit.core;
+      const there = part === "core" ? !!core : (part === "bay" ? bayLeft : hullLeft)(w.hit) > 0;
       return {
         ...at(w.t),
-        item: wreckLeft(w.hit) > 0 ? "scrap" : null,
-        resist: CFG.ONLINE.ORES.scrap.hard * Math.min(1.5, 0.75 + w.hit.max / 60),
+        item: there ? "scrap" : null,
+        traits: s,
+        weightless: part === "core",
+        resist: s.hard * Math.min(1.2, 0.8 + w.hit.max / 90),
         seed: w.hit.x,
         body: w.hit,
-        blast: CFG.ONLINE.BLAST_DAMAGE * 1.2,           // lo que quede del reactor
-        take: () => harvestWreck(w.hit),
+        blast: CFG.ONLINE.BLAST_DAMAGE * (part === "core" ? 2.4 : 1.1),
+        take: () => {
+          if (part !== "core") return harvestWreck(w.hit, part);
+          if (++core!.work >= CFG.ONLINE.MODULES.CORE_WORK && giveModule(p, core!.kind, core!.tier)) { w.hit.core = null; addXp(p, 60 * core!.tier); }
+          return "";
+        },
         burst: () => { room.wrecks = room.wrecks!.filter(o => o !== w.hit); },
       };
     }
-    return rock ? { ...at(rock.t), item: null, resist: 1, seed: 0, body: {}, blast: 0, take: () => "", burst: () => {} } : null;
+    return rock ? { ...at(rock.t), item: null, traits: CFG.ONLINE.SECTIONS.hull, resist: 1, seed: 0, body: {}, blast: 0, take: () => "", burst: () => {} } : null;
   }
 
   if (!rock) return null;
@@ -92,6 +103,7 @@ function aimAt(p: Player, room: Room, tool: string): Source | null {
   return {
     ...at(rock.t),
     item: (ast.oreLeft ?? 0) > 0 ? ast.ore! : null,
+    traits: CFG.ONLINE.ORES[ast.ore ?? "ferrite"],
     resist: (CFG.ONLINE.ORES[ast.ore ?? "ferrite"].hard) * (ast.mass ?? 1),
     seed: ast.id ?? 0,
     take: () => { setOre(room, ast, ast.oreLeft! - 1); return ast.ore2 && Math.random() < ast.mix! ? ast.ore2 : ast.ore!; },
@@ -164,7 +176,7 @@ function stepTool(p: Player, room: Room): void {
   }
 
   // El calor persigue a `goal`. El talento Refrigerante lo hace más lento y más estable.
-  const ore = O.ORES[src.item], calm = p.heatMult ?? 1, t = Date.now() / 1000;
+  const ore = src.traits, calm = p.heatMult ?? 1, t = Date.now() / 1000;
   const wobble = ore.unstable * calm * (Math.sin(t * 1.7 + src.seed) + 0.6 * Math.sin(t * 3.1 + src.seed * 2));
   const goal = (p.minePower ?? O.MINING_POWER) / src.resist + wobble;
   p.mineGoal = Math.max(0, goal);
@@ -179,7 +191,7 @@ function stepTool(p: Player, room: Room): void {
   p.mineCrack = body.crack;
   if (body.crack >= 1) { explode(p, room, src); return; }
 
-  if (cargoUsed(p) >= (p.cargoMax ?? 0)) {
+  if (!src.weightless && cargoUsed(p) >= (p.cargoMax ?? 0)) {
     if (!p.cargoFullWarned) { p.cargoFullWarned = true; notifyPlayer(p.id, "online.cargoFull"); }
     return;
   }
@@ -191,6 +203,7 @@ function stepTool(p: Player, room: Room): void {
   if (p.mineProgress >= 1) {
     p.mineProgress -= 1;
     const item = src.take();
+    if (!item) return;
     const cargo = p.online!.cargo;
     cargo[item] = (cargo[item] ?? 0) + 1;
     addXp(p, (O.ORES[item]?.price ?? 9) / 9);
