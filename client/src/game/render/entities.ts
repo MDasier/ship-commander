@@ -10,7 +10,6 @@ function drawShip(player, camX, camY) {
 
   const pos = worldToScreen(player.x, player.y, camX, camY);
   const shape = getShapeDef(player.shipType);
-  const eng = shape.engine;
   const maxHp = player.maxHp || 100;
 
   // ── Detection check for HUD elements ──────────
@@ -257,17 +256,6 @@ function drawShip(player, camX, camY) {
       ctx.beginPath(); ctx.arc(0, 0, baseR * 0.55, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-  }
-
-  // Engine glow (only when alive)
-  if (!player.dead) {
-    ctx.beginPath();
-    ctx.moveTo(eng[0][0], eng[0][1]);
-    ctx.lineTo(eng[1][0], eng[1][1]);
-    ctx.lineTo(eng[2][0], eng[2][1]);
-    ctx.strokeStyle = "#00aaff";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
   }
 
   ctx.restore();
