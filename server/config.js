@@ -294,6 +294,12 @@ const DEFAULTS = {
       shieldRegenDelay: 4,
       collider: { front: 24, rear: -28, radius: 26 },
     },
+    // Pilón de escudo del jefe: no es una nave, pero se dispara igual que a una
+    pylon: {
+      label: "Pylon", desc: "", onlineOnly: true, maxHp: 320, thrustMult: 0, turnMult: 1, dragVal: null,
+      fuelRegenMult: 1, maxMissiles: 0, missileCooldown: 999, radarSignature: 3000, maxFlares: 0,
+      maxShield: 0, shieldRegenRate: 0, shieldRegenDelay: 99, collider: { front: 8, rear: -8, radius: 30 },
+    },
     hauler: {
       label: "Mule",
       desc: "Carguero · Bodega enorme · Cañón ligero",
@@ -340,7 +346,9 @@ const DEFAULTS = {
     MINING_POWER: 0.28,          // potencia inicial del láser (0..1)
     MINING_SPEED: 0.55,          // lo rápido que la roca se acerca al calor que pide la potencia
     MINING_COOL: 0.45,           // calor/s que pierde al apagar el láser
-    MINING_OVERLOAD_DAMAGE: 45,
+    MINING_RED_MULT: 3.8,        // en la zona roja, mientras la roca aguante
+    BLAST_DAMAGE: 60,            // explosión de una roca media y estable
+    CEILING: 620,                // altura máxima, arriba y abajo, volando en cabina
     ORE_RESPAWN_MS: 180000,
     // Mercancías. price: precio de catálogo (el mercado lo mueve). hard: cuánta potencia
     // piden sus rocas. unstable: cuánto oscila el calor. sweet: franja óptima. rate: ritmo
@@ -349,7 +357,7 @@ const DEFAULTS = {
       ferrite:  { price: 10, hard: 0.55, unstable: 0.03, sweet: [0.45, 0.85] },
       silica:   { price: 12, hard: 0.38, unstable: 0.09, sweet: [0.50, 0.82] },
       cobalt:   { price: 24, hard: 0.78, unstable: 0.05, sweet: [0.52, 0.82] },
-      titanite: { price: 28, hard: 1.00, unstable: 0.04, sweet: [0.58, 0.84] },
+      titanite: { price: 28, hard: 0.90, unstable: 0.04, sweet: [0.58, 0.84] },
       heliox:   { price: 48, hard: 0.48, unstable: 0.18, sweet: [0.52, 0.80] },
       umbrite:  { price: 85, hard: 0.90, unstable: 0.20, sweet: [0.60, 0.80], rate: 0.6 },
       scrap:    { price: 16, hard: 0.60, unstable: 0.04, sweet: [0.45, 0.85] },   // de desguace
@@ -386,8 +394,12 @@ const DEFAULTS = {
     MAX_WINGS: 2,
     SHARE_RANGE: 4000,           // distancia a la que el grupo comparte una baja
     BOSS: {
-      HP: 5500, SHIELD: 1200, LEASH: 2600, BULLET_SPEED: 13, BULLET_DAMAGE: 13,
+      HP: 6800, SHIELD: 1200, LEASH: 2600, BULLET_SPEED: 13, BULLET_DAMAGE: 13,
       CREDITS: 2500, XP: 600, REP: 60, RESPAWN_MS: 480000,
+      // Mecánicas (segundos y puntos de daño)
+      PYLON_HP: 320, NOVA_CAST: 6.5, NOVA_DAMAGE: 170, NOVA_RADIUS: 2400, BUBBLE_R: 190,
+      SIPHON_CAST: 8, SIPHON_BREAK: 380, SIPHON_HEAL: 0.02, STUN: 6,
+      MARK_TIME: 5, MARK_RADIUS: 330, MARK_DAMAGE: 75,
     },
     // Exploración y eventos
     SCAN_RANGE: 4200,

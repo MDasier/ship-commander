@@ -120,13 +120,6 @@ export function installInput(deps: InputDeps) {
     // Evita que teclas de juego desplacen la página (espacio y flechas hacen scroll)
     if (key === " " || key === "spacebar" || key.startsWith("arrow")) e.preventDefault();
 
-    if (bindings.brake && key === bindings.brake) {
-      const me = getMe();
-      if (me && !me.dead) {
-        ws.send(JSON.stringify({ type: "brake" }));
-      }
-    }
-
     if (bindings.scan && key === bindings.scan) {
       const me = getMe();
       const now = performance.now();
@@ -282,6 +275,12 @@ export function installInput(deps: InputDeps) {
       strafeLeft: !!(bindings.strafeLeft && keys[bindings.strafeLeft]),
       strafeRight: !!(bindings.strafeRight && keys[bindings.strafeRight]),
       inertiaDamp: S.inertiaDampActive,
+      ...(S.cockpitOn && {
+        fp: true,
+        pitch: S.pitch,
+        up: !!(bindings.ascend && keys[bindings.ascend]),
+        down: !!(bindings.descend && keys[bindings.descend]),
+      }),
       relStrafe: S.cockpitOn,      // en cabina A/D van a los lados de la nave, no de la pantalla
       targetAngle
     }));

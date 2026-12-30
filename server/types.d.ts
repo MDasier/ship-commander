@@ -23,6 +23,10 @@ interface PlayerInput {
   reverse?: boolean;
   strafeLeft?: boolean;
   strafeRight?: boolean;
+  fp?: boolean;             // en cabina: vuela también en vertical
+  pitch?: number;
+  up?: boolean;
+  down?: boolean;
   relStrafe?: boolean;      // strafe relativo a la nave (vista de cabina) en vez de a la pantalla
   inertiaDamp?: boolean;
 }
@@ -45,6 +49,8 @@ interface Wreck {
   max: number;
   until: number;
   derelict: boolean;
+  z?: number;
+  crack?: number;
 }
 
 // Señal sin identificar (server/online/explore.ts).
@@ -53,6 +59,17 @@ interface Signal {
   x: number;
   y: number;
   kind: string;
+}
+
+// Zona de peligro o refugio de una mecánica de jefe (server/online/boss.ts).
+interface Hazard {
+  kind: "bubble" | "mark";
+  x: number;
+  y: number;
+  r: number;
+  t: number;
+  max: number;
+  target?: string;
 }
 
 // Suceso en curso en una zona (server/online/events.ts).
@@ -121,6 +138,8 @@ interface Asteroid {
   oreRespawnAt?: number;
   ore2?: string;       // segunda veta y su proporción
   mix?: number;
+  h?: number;          // altura del centro sobre el plano (cabina)
+  crack?: number;      // 0..1: al llegar a 1 explota
   mass?: number;       // cuánta más potencia pide por tamaño
 }
 
@@ -137,6 +156,8 @@ interface Bullet {
   team: Team;
   ownerId: string;
   damage: number;
+  z?: number;          // modo Online: altura y velocidad vertical
+  vz?: number;
 }
 
 interface Missile {
@@ -296,6 +317,14 @@ interface Player {
   targetId?: string | null;
 
   // Modo Online
+  z?: number;                  // altura (altitude.ts)
+  vz?: number;
+  pitch?: number;
+  fixedZ?: boolean;
+  immune?: boolean;            // no recibe daño (jefe con pilones en pie)
+  exposed?: number;            // ticks recibiendo daño extra (jefe interrumpido)
+  mineCrack?: number;          // grieta de la roca que se está minando
+  cast?: { kind: string; t: number; max: number; left?: number } | null;
   online?: OnlineProfile;
   docked?: boolean;
   ridingWith?: string | null;  // piloto con el que va de tripulante (sobrevive a la muerte de la nave)
@@ -343,6 +372,8 @@ interface Player {
   boss?: boolean;
   bossPhase?: number;
   bossClock?: Record<string, number>;
+  pylonOf?: string;            // pilón de escudo de este jefe
+  orbit?: number;              // ángulo del pilón alrededor del jefe
   windup?: number;             // ticks hasta el ataque anunciado
   windupAngle?: number;
   missionId?: string;          // bots: misión de la que es objetivo
@@ -359,7 +390,7 @@ interface Player {
   mineGoal?: number;           // calor al que tiende el blanco con esa potencia
   mineSweet?: [number, number];
   mineLock?: number;           // ticks bloqueado tras una sobrecarga
-  mineBeam?: { x: number; y: number; hit: boolean; kind?: string } | null;
+  mineBeam?: { x: number; y: number; z?: number; hit: boolean; kind?: string } | null;
 
   // Bots (IA)
   isBot?: boolean;
@@ -414,6 +445,7 @@ interface Room {
   nextPirateAt?: number;
   nextBossAt?: number;
   signals?: Signal[];
+  hazards?: Hazard[];
   event?: ZoneEvent | null;
   nextEventAt?: number;
   lastEvent?: string;

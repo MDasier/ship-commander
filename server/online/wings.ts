@@ -69,7 +69,19 @@ function wingBrain(b: Player, room: Room): void {
   if (!owner || owner.dead || owner.docked || b.empDisabled) { b.input = { inertiaDamp: true }; return; }
   b.fuel = 100;
 
-  const foes = Object.values(room.players).filter(q => q.team !== b.team && !q.dead && Math.hypot(q.x - owner.x, q.y - owner.y) < 1500);
+  // Mecánicas del jefe: refugiarse de la nova y separarse de quien lleve la marca
+  const hazards = room.hazards ?? [];
+  const bubble = hazards.filter(h => h.kind === "bubble").sort((x, y) => Math.hypot(x.x - b.x, x.y - b.y) - Math.hypot(y.x - b.x, y.y - b.y))[0];
+  if (bubble) { steerTo(b, bubble.x, bubble.y); return; }
+  const mark = hazards.find(h => h.kind === "mark" && Math.hypot(h.x - b.x, h.y - b.y) < h.r + 120);
+  if (mark) {
+    const from = mark.target === b.id ? owner : mark;
+    const a = Math.atan2(b.y - from.y, b.x - from.x);
+    steerTo(b, b.x + Math.cos(a) * 500, b.y + Math.sin(a) * 500);
+    return;
+  }
+
+  const foes = Object.values(room.players).filter(q => q.team !== b.team && !q.dead && !q.immune && Math.hypot(q.x - owner.x, q.y - owner.y) < 1500);
   const nearest = foes.sort((x, y) => Math.hypot(x.x - b.x, x.y - b.y) - Math.hypot(y.x - b.x, y.y - b.y))[0];
 
   if (b.role === "healer") {

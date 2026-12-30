@@ -97,13 +97,15 @@ function stepPlayers(room: Room): void {
     const reverseVal  = p.reverseThrustVal ?? CFG.REVERSE_THRUST;
     const strafeVal   = thrustVal * 0.4;
 
+    // En cabina (modo Online) parte del empuje es vertical: esa la aplica altitude.ts
+    const flat = room.online && i.fp ? Math.cos(p.pitch ?? 0) : 1;
     if (i.thrust && p.fuel > 0) {
-      p.vx  += Math.cos(p.angle) * thrustVal;
-      p.vy  += Math.sin(p.angle) * thrustVal;
+      p.vx  += Math.cos(p.angle) * thrustVal * flat;
+      p.vy  += Math.sin(p.angle) * thrustVal * flat;
       p.fuel = Math.max(0, p.fuel - CFG.THRUST_FUEL);
     } else if (i.reverse && p.fuel > 0) {
-      p.vx  -= Math.cos(p.angle) * reverseVal;
-      p.vy  -= Math.sin(p.angle) * reverseVal;
+      p.vx  -= Math.cos(p.angle) * reverseVal * flat;
+      p.vy  -= Math.sin(p.angle) * reverseVal * flat;
       p.fuel = Math.max(0, p.fuel - CFG.REVERSE_FUEL);
     } else if (p.fuel < 100) {
       p.fuel = Math.min(100, p.fuel + (p.fuelRegenVal ?? CFG.FUEL_REGEN));

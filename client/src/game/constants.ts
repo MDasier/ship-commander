@@ -14,10 +14,11 @@ const DEFAULT_BINDINGS = {
   respawn: "r",
   scan: "c",
   inertiaDamp: "z",
-  brake: " ",
   interact: "e",
   cockpit: "v",
   weapons: "g",
+  ascend: " ",
+  descend: "shift",
 };
 
 const BINDING_LABELS = {
@@ -31,10 +32,11 @@ const BINDING_LABELS = {
   respawn: "Reaparecer",
   scan: "Escaneo radar",
   inertiaDamp: "Toggle inercia",
-  brake: "Brake",
   interact: "Atracar / saltar (Online)",
   cockpit: "Vista de cabina (minera / torreta)",
   weapons: "Seguro de armas (Online)",
+  ascend: "Subir (cabina)",
+  descend: "Bajar (cabina)",
 };
 
 // Teclas que no se pueden asignar (fijas)

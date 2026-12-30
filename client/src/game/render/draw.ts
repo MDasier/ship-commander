@@ -85,6 +85,7 @@ function applyInterpolatedState() {
       x: lerp(p0.x, p1.x, t),
       y: lerp(p0.y, p1.y, t),
       angle: lerpAngle(p0.angle, p1.angle, t),
+      ...(p1.z !== undefined && { z: lerp(p0.z ?? 0, p1.z, t) }),
     };
   }
   S.players = interped;
@@ -215,7 +216,7 @@ function loop() {
   else drawTopDown(camX, camY);
   if (me) drawWarningOverlay(me);
 
-  drawRadar();
+  if (!S.cockpitOn) drawRadar();        // en cabina va en el salpicadero
   drawMineTimers();
   drawWaveHud();
   drawOnlineHud(camX, camY);

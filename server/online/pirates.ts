@@ -81,7 +81,7 @@ function stepPirates(room: Room): void {
   const alive = new Set<string>();
 
   for (const b of Object.values(room.players)) {
-    if (!b.isBot || b.wingOf || b.boss || b.civilian) continue;
+    if (!b.isBot || b.wingOf || b.boss || b.civilian || b.pylonOf) continue;
     if (!b.dead) {
       // Los refuerzos sueltos que nadie ha encontrado en un buen rato se van
       b.bornAt ??= now;

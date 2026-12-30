@@ -36,6 +36,8 @@ const ACTION_LEGEND: { action: string; label: string }[] = [
 const ONLINE_LEGEND = [
   { action: "interact", label: "online.legInteract" },
   { action: "cockpit", label: "online.legCockpit" },
+  { action: "ascend", label: "online.legAscend" },
+  { action: "descend", label: "online.legDescend" },
   { action: "weapons", label: "online.legWeapons" },
 ];
 // Ratón en las naves de oficio
@@ -63,12 +65,11 @@ function ControlLegend() {
   const [, bump] = useState(0);
   // Re-render al reasignar una tecla (bindingText lee el binding vivo).
   useEffect(() => onBindingsChange(() => bump((x) => x + 1)), []);
-  // Al salir del hangar se puede llevar otra nave: se recalcula qué controles tiene
+  // La nave cambia en el hangar: se mira de vez en cuando qué controles tiene la actual
   const [tool, setTool] = useState(false);
   useEffect(() => {
-    const check = () => setTool(!!getAllShips()?.[getMe()?.shipType]?.tool);
-    window.addEventListener("docked", check);
-    return () => window.removeEventListener("docked", check);
+    const id = setInterval(() => setTool(!!getOnline() && !!getAllShips()?.[getMe()?.shipType]?.tool), 500);
+    return () => clearInterval(id);
   }, []);
   return (
     <div className="absolute bottom-6 right-6 flex flex-col items-end gap-1.5 text-right">

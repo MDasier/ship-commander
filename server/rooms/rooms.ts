@@ -92,6 +92,8 @@ function removeFromRoom(player: Player): void {
     player.ridingWith = null;
     player.sheltered = false;
     player.weaponsFree = false;
+    player.z = 0;
+    player.pitch = 0;
     player.wanted = 0;
     player.groupId = null;
     player.groupInvite = null;

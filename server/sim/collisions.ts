@@ -8,11 +8,40 @@ const { segmentHitsAsteroid, shipCapsule, segToSegDist, isSheltered } = require(
 const { applyDamage, canHit, registerCrewDamage, killPlayer } = require("../entities/player.ts");
 const { steerMissile } = require("./weapons.ts");
 
+// Modo Online: las rocas y las naves tienen altura. En las partidas todo está a la misma.
+const rocksAt = (room: Room, z: number): Asteroid[] =>
+  room.online ? room.asteroids.filter(a => Math.abs((a.h ?? 0) - z) < a.r) : room.asteroids;
+
+function sameHeight(room: Room, b: Bullet, p: Player, radius: number): boolean {
+  if (!room.online) return true;
+  // Los bots disparan en plano: se les da más margen
+  const z = b.z ?? room.players[b.ownerId]?.z ?? 0;
+  return Math.abs(z - (p.z ?? 0)) < radius + (b.z == null ? 130 : 50);
+}
+
+// Choque con una roca en 3D: solo cuando la nave vuela fuera del plano o la roca lo está.
+function collideRock3d(room: Room, p: Player, ast: Asteroid): void {
+  const dx = p.x - ast.x, dy = p.y - ast.y, dz = (p.z ?? 0) - (ast.h ?? 0);
+  const dist = Math.hypot(dx, dy, dz) || 1, min = ast.r * 0.95 + 14;
+  if (dist >= min) return;
+  const nx = dx / dist, ny = dy / dist, nz = dz / dist;
+  p.x += nx * (min - dist); p.y += ny * (min - dist); p.z = (p.z ?? 0) + nz * (min - dist);
+  const dot = p.vx * nx + p.vy * ny + (p.vz ?? 0) * nz;
+  if (dot >= 0) return;
+  p.vx -= 1.35 * dot * nx; p.vy -= 1.35 * dot * ny; p.vz = (p.vz ?? 0) - 1.35 * dot * nz;
+  const hit = -dot - CFG.ASTEROID_IMPACT_MIN;
+  if (hit <= 0) return;
+  applyDamage(room, p, Math.floor(hit * CFG.ASTEROID_DAMAGE_FACTOR), null, Math.atan2(-ny, -nx));
+  if (p.hp <= 0) killPlayer(p, null, "asteroid", room);
+}
+
 function collideAsteroids(room: Room): void {
   Object.values(room.players).forEach((p: Player) => {
     if (p.dead) return;
 
     for (const ast of room.asteroids) {
+      if (p.dead) return;
+      if (room.online && (ast.z !== 0 || Math.abs(p.z ?? 0) > 30)) { collideRock3d(room, p, ast); continue; }
       if (ast.z !== 0) continue; // por encima o por debajo → sin colisión
       const dx = p.x - ast.x;
       const dy = p.y - ast.y;
@@ -71,6 +100,7 @@ function stepBullets(room: Room): void {
   room.bullets.forEach(b => {
     b.x += b.vx;
     b.y += b.vy;
+    if (b.vz) b.z! += b.vz;
   });
 
   room.bullets = room.bullets.filter(b =>
@@ -92,7 +122,7 @@ function stepBullets(room: Room): void {
         bPrevY,
         b.x,
         b.y,
-        room.asteroids
+        rocksAt(room, b.z ?? 0)
       )
     ) {
       room.bullets.splice(i, 1);
@@ -115,7 +145,7 @@ function stepBullets(room: Room): void {
           cap.ry,
           cap.fx,
           cap.fy
-        ) < cap.r + CFG.BULLET_RADIUS
+        ) < cap.r + CFG.BULLET_RADIUS && sameHeight(room, b, p, cap.r)
       ) {
 
         // Compatibilidad con tu sistema actual
@@ -241,7 +271,7 @@ function stepMissiles(room: Room): void {
         mPrevY,
         m.x,
         m.y,
-        room.asteroids
+        rocksAt(room, 0)
       )
     ) {
       room.missiles.splice(i, 1);

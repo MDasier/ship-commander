@@ -126,7 +126,9 @@ Hoja de ruta y decisiones de diseño en `docs/online-roadmap.md`. Vive en `serve
 - **Quién daña a quién** se decide solo en `canHit` (`entities/player.ts`). En zonas `pvp` depende del seguro de armas, del grupo y de si el blanco es un criminal (`law.ts`).
 - **Mundo** (`explore.ts`, `events.ts`, `story.ts`): las señales solo se envían a quien las ha escaneado; un evento nuevo es una entrada de `EVENTS` con `start` y `step`; los capítulos son misiones normales con `story: n` y textos `story.n.*`.
 - **Bots con papel propio** (`wings.ts`, `boss.ts`, tráfico de `events.ts`) definen `bot.brain`; el resto usa `computeBotAI`. La amenaza (`bot.threat`) solo se acumula en salas `online`.
-- **Vista de cabina** (`game/render/cockpit.ts`): proyecta el mismo plano 2D en primera persona. Es solo dibujo y puntería; se usa en la minera y en las torretas de Gunship y Capital. `S.cockpitOn` indica si está activa.
+- **Vista de cabina**: `game/render/cockpit.ts` controla la mirada y dibuja el HUD; el mundo y el interior son 3D (`game/render/three/`, con `three`, en un chunk que solo se descarga al usarla). Vale para cualquier nave del Online y para las torretas en co-op. `S.cockpitOn` indica si está activa. No hay modelos ni texturas: las naves salen de `SHIP_SHAPES`.
+- **Altura** (`altitude.ts`): las naves y rocas del Online tienen `z` / `h`. Solo se vuela en vertical con `input.fp` (cabina); en la vista cenital se vuelve a 0 y los bots siguen la altura de su objetivo. Las rocas con `z` = ±1 no se alcanzan desde arriba.
+- **Mecánicas de jefe** (`boss.ts`): `boss.cast` es lo que prepara y `room.hazards` las zonas (`bubble`, `mark`). Los compañeros de la IA reaccionan a ellas en `wings.ts`.
 - **Cliente:** `game/render/online.ts` (canvas) y `ui/Station.tsx` (hangar). `S.online` es `null` fuera de este modo.
 - Economía, minería y piratas se ajustan en `CFG.ONLINE` (`server/config.js`).
 

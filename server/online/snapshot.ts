@@ -13,16 +13,16 @@ const { signalsFor } = require("./explore.ts");
 const { marketFor } = require("./market.ts");
 
 const PUBLIC_FIELDS = [
-  "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
+  "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "z", "vx", "vy", "vz", "pitch",
   "angle", "shipType", "radarSignature", "hitFlash", "shieldFlash", "shieldHitAngle", "beamHit",
   "beamCharge", "emp", "empDisabled", "isBot", "docked", "mineBeam", "jumpTicks",
   "kills", "deaths", "assists", "damageDealt",
-  "wanted", "wingOf", "boss", "bossPhase", "windup", "windupAngle", "guardTicks", "pilotingFor", "gunnerId", "gunnerIds", "turretAngle", "turretAngles",
+  "wanted", "wingOf", "boss", "immune", "exposed", "cast", "bossPhase", "windup", "windupAngle", "guardTicks", "pilotingFor", "gunnerId", "gunnerIds", "turretAngle", "turretAngles",
 ] as const;
 
 const OWN_FIELDS = [
   "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
-  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineGoal", "mineSweet", "minePower", "mining", "mineLock", "weaponsFree", "abilityCd", "probe",
+  "empCooldown", "mineCooldown", "cargoMax", "mineHeat", "mineCrack", "mineGoal", "mineSweet", "minePower", "mining", "mineLock", "weaponsFree", "abilityCd", "probe",
 ] as const;
 
 const round = (v: unknown): unknown =>
@@ -78,14 +78,15 @@ function sendSnapshots(room: Room, step: number): void {
       type: "state",
       step,                       // ticks de simulación entre envíos (para interpolar)
       players,
-      bullets: near(room.bullets).map(b => ({ x: round(b.x), y: round(b.y), vx: round(b.vx), vy: round(b.vy), team: b.team })),
+      bullets: near(room.bullets).map(b => ({ x: round(b.x), y: round(b.y), z: round(b.z ?? room.players[b.ownerId]?.z ?? 0), vx: round(b.vx), vy: round(b.vy), vz: round(b.vz ?? 0), team: b.team })),
       missiles: near(room.missiles),
       beams: room.beams.filter(b => Math.hypot(b.x1 - me.x, b.y1 - me.y) < range),
       empPulses: near(room.empPulses),
       mines: near(room.mines),
       flare: near(room.flare),
-      wrecks: near(room.wrecks ?? []).map(w => ({ id: w.id, x: w.x, y: w.y, angle: round(w.angle), shipType: w.shipType, left: wreckLeft(w), max: w.max })),
+      wrecks: near(room.wrecks ?? []).map(w => ({ id: w.id, x: w.x, y: w.y, z: w.z ?? 0, angle: round(w.angle), shipType: w.shipType, left: wreckLeft(w), max: w.max })),
       event: room.event ? { kind: room.event.kind, x: round(room.event.x), y: round(room.event.y) } : null,
+      hazards: room.hazards ?? [],
       killFeed: room.killFeed,
       mineMax: CFG.MINE_MAX_ACTIVE,
       winner: null,

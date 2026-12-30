@@ -196,7 +196,9 @@ export function paintGate() {
 
 // ── Vetas de mineral sobre un asteroide (contexto ya trasladado a su centro) ──
 export function drawOreVeins(ast) {
-  if (!ast.ore || !(ast.oreLeft > 0)) return;
+  // Las rocas de encima o de debajo del plano solo se minan volando en cabina
+  if (!ast.ore || !(ast.oreLeft > 0) || ast.z === 1) return;
+  const reach = ast.z === 0 ? 1 : 0.35;
   const color = ORE_COLORS[ast.ore] || "#fff";
   const rich = ast.oreLeft / ast.oreMax;
   const n = Math.max(2, Math.ceil(9 * rich));
@@ -209,7 +211,7 @@ export function drawOreVeins(ast) {
     const a = i * 2.399 + ast.id;
     const d = ast.r * 0.5 * Math.sqrt((i + 0.5) / 9);
     const s = 3 + ((ast.id * 7 + i * 5) % 5);
-    ctx.globalAlpha = 0.65 + 0.35 * Math.sin(performance.now() / 700 + i + ast.id);
+    ctx.globalAlpha = reach * (0.65 + 0.35 * Math.sin(performance.now() / 700 + i + ast.id));
     ctx.save();
     ctx.translate(Math.cos(a) * d, Math.sin(a) * d);
     ctx.rotate(a);
@@ -253,7 +255,7 @@ export function updateMining() {
   const me = getMe();
   for (const p of Object.values(S.players)) {
     if (p.dead || !p.mineBeam?.hit || p.mineBeam.kind === "repair" || Math.random() > 0.7) continue;
-    spawnOreSpark(p.mineBeam.x, p.mineBeam.y, p.angle + Math.PI, targetOre(p.mineBeam.x, p.mineBeam.y) || "#8a8f99");
+    spawnOreSpark(p.mineBeam.x, p.mineBeam.y, p.angle + Math.PI, targetOre(p.mineBeam.x, p.mineBeam.y) || "#8a8f99", p.mineBeam.z ?? 0);
   }
   // Cada unidad extraída es un fragmento que viaja del impacto a la nave
   const used = cargoUsed(me);
@@ -311,7 +313,8 @@ export function drawMining(camX, camY) {
 // ── HUD ──────────────────────────────────────────────────────
 
 function text(str, x, y, color, font = `14px ${FONT}`, align = "center") {
-  ctx.textAlign = align; ctx.font = font; ctx.fillStyle = color;
+  // En cabina, la misma letra que el resto de su HUD
+  ctx.textAlign = align; ctx.font = S.cockpitOn ? font.replace(FONT, "'Nunito Sans', sans-serif") : font; ctx.fillStyle = color;
   ctx.fillText(str, x, y);
 }
 
@@ -337,11 +340,12 @@ function drawWaypoint(target, label, color, me, camX, camY) {
 
 // Medidor de calor junto a la nave, con la franja óptima marcada.
 function drawHeatGauge(me) {
+  if (S.cockpitOn) return;                // en cabina va alrededor de la mira
   if (S.shipMeta?.[me.shipType]?.tool === "repair") return;
   const heat = Math.min(1, me.mineHeat ?? 0);
   if (heat <= 0.01 && !me.mineBeam && !me.mineLock) return;
   const [lo, hi] = me.mineSweet ?? [0.5, 0.82];
-  const h = 130, w = 12, x = canvas.width / 2 + (S.cockpitOn ? 190 : 74), top = canvas.height / 2 - h / 2;
+  const h = 130, w = 12, x = canvas.width / 2 + 74, top = canvas.height / 2 - h / 2;
   const inSweet = heat >= lo && heat <= hi;
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x - 3, top - 3, w + 6, h + 6);
@@ -358,6 +362,12 @@ function drawHeatGauge(me) {
   }
   ctx.restore();
   const label = me.mineLock ? "online.locked" : heat > hi ? "online.danger" : inSweet ? "online.sweet" : null;
+  const crack = me.mineCrack ?? 0;
+  if (crack > 0.03) {
+    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x + 22, top + h + 6, 132, 10);
+    ctx.fillStyle = "#ff3a30"; ctx.fillRect(x + 22, top + h + 6, 132 * Math.min(1, crack), 10);
+    text(i18nt("online.cracking", { n: Math.round(crack * 100) }), x + 22, top + h + 32, "#ff7a6a", `bold 14px ${FONT}`, "left");
+  }
   if (label) text(i18nt(label), x + 24, top + h * (1 - heat) + 5, me.mineLock || heat > hi ? "#ff6a64" : "#29cc7a", `bold 14px ${FONT}`, "left");
 }
 
@@ -394,11 +404,12 @@ function resistLabel(a) {
 function focusedOre(me) {
   let best = null, bestScore = Infinity;
   for (const a of S.asteroids) {
-    if (!(a.oreLeft > 0)) continue;
+    if (!(a.oreLeft > 0) || (a.z !== 0 && !S.cockpitOn)) continue;
     const dx = a.x - me.x, dy = a.y - me.y, gap = Math.hypot(dx, dy) - a.r;
     if (gap > 900) continue;
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - me.angle), Math.cos(Math.atan2(dy, dx) - me.angle)));
-    const score = gap + off * 700;
+    const lift = S.cockpitOn ? Math.abs(Math.atan2((a.h ?? 0) - (me.z ?? 0), Math.hypot(dx, dy)) - S.pitch) : 0;
+    const score = gap + (off + lift) * 700;
     if (score < bestScore) { bestScore = score; best = a; }
   }
   return best;
@@ -411,7 +422,7 @@ function drawOreInfo(me, camX, camY) {
   const main = bestQuote(a.ore), mix = a.ore2 ? a.mix : 0;
   const unit = main.price * (1 - mix) + (a.ore2 ? bestQuote(a.ore2).price * mix : 0);
   const unstable = (S.online.catalog.ores[a.ore]?.unstable ?? 0) > 0.1;
-  const pos = S.cockpitOn ? cockpitPoint(a.x, a.y) : worldToScreen(a.x, a.y, camX, camY);
+  const pos = S.cockpitOn ? cockpitPoint(a.x, a.y, a.h ?? 0) : worldToScreen(a.x, a.y, camX, camY);
   if (!pos) return;
   // La ficha va al lado contrario de la nave, para no taparla (en cabina, sin salirse al borde)
   const edge = S.cockpitOn ? canvas.width * 0.27 : 130;
@@ -476,6 +487,16 @@ function drawBossBar() {
   // Marcas de cambio de fase
   ctx.fillStyle = "#fff";
   for (const f of [0.33, 0.66]) ctx.fillRect(x + w * f - 1, y + 5, 2, 15);
+  // Qué hay que hacer ahora mismo
+  const c = b.cast;
+  if (c) {
+    const siphon = c.kind === "siphon", f = siphon ? Math.max(0, c.left / 380) : 1 - c.t / c.max;
+    ctx.fillStyle = "rgba(0,0,0,0.7)"; ctx.fillRect(x + w * 0.2, y + 28, w * 0.6, 12);
+    ctx.fillStyle = siphon ? "#46ff9a" : "#ff9a48"; ctx.fillRect(x + w * 0.2, y + 28, w * 0.6 * f, 12);
+    text(i18nt(siphon ? "boss.doBreak" : "boss.doHide", { n: Math.ceil(c.t / 60) }), canvas.width / 2, y + 58, siphon ? "#7dffb8" : "#ffc08a", `bold 15px ${FONT}`);
+  } else if (b.immune) text(i18nt("boss.doPylons"), canvas.width / 2, y + 40, "#ff8aac", `bold 15px ${FONT}`);
+  else if (b.exposed > 0) text(i18nt("boss.doBurst"), canvas.width / 2, y + 40, "#7dffb8", `bold 15px ${FONT}`);
+  if (S.hazards.some(h => h.kind === "mark" && h.target === S.myId)) text(i18nt("boss.marked"), canvas.width / 2, canvas.height / 2 - 120, "#ff5a6a", `bold 22px ${FONT}`);
 }
 
 // Aviso grande y breve para toda la zona (fases del jefe, eventos).
@@ -493,10 +514,32 @@ function drawBanner() {
   ctx.restore();
 }
 
-// Marcas de rol sobre las naves: escudo del tanque provocando y rayo que prepara el jefe.
+// Marcas sobre el mapa: escudo del tanque, y las mecánicas del jefe (burbujas, marcas,
+// pilones, canalizaciones y el rayo que prepara).
 export function drawRoleMarks(camX, camY) {
   if (!S.online) return;
   const now = performance.now();
+  for (const h of S.hazards) {
+    const pos = worldToScreen(h.x, h.y, camX, camY), left = Math.max(0, h.t / h.max), safe = h.kind === "bubble";
+    const rgb = safe ? "70,255,170" : "255,60,80";
+    const g = ctx.createRadialGradient(pos.x, pos.y, h.r * 0.4, pos.x, pos.y, h.r);
+    g.addColorStop(0, `rgba(${rgb},0.05)`); g.addColorStop(1, `rgba(${rgb},${safe ? 0.3 : 0.16 + 0.14 * Math.sin(now / 90)})`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pos.x, pos.y, h.r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(${rgb},0.95)`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, h.r, -Math.PI / 2, -Math.PI / 2 + TAU * left); ctx.stroke();
+  }
+  const boss = Object.values(S.players).find(p => p.boss && !p.dead);
+  if (boss) {
+    const b = worldToScreen(boss.x, boss.y, camX, camY);
+    for (const p of Object.values(S.players)) {
+      if (p.shipType !== "pylon" || p.dead) continue;
+      const a = worldToScreen(p.x, p.y, camX, camY);
+      ctx.strokeStyle = `rgba(255,80,130,${0.55 + 0.3 * Math.sin(now / 70)})`; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    const ring = boss.immune ? "255,80,130" : boss.exposed > 0 ? "92,240,165" : boss.cast ? "255,150,60" : null;
+    if (ring) { ctx.strokeStyle = `rgba(${ring},0.85)`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(b.x, b.y, 165 + 6 * Math.sin(now / 120), 0, TAU); ctx.stroke(); }
+  }
   for (const p of Object.values(S.players)) {
     if (p.dead) continue;
     const pos = worldToScreen(p.x, p.y, camX, camY);
@@ -604,12 +647,13 @@ export function drawOnlineHud(camX, camY) {
     return;
   }
 
+  const dist = o => Math.hypot(o.x - me.x, o.y - me.y);
   if (!me.docked) {
     if (zone.station) drawWaypoint(zone.station, i18nt(`station.${zone.id}`), "#ffc619", me, camX, camY);
     drawMissionWaypoints(me, camX, camY);
     drawTracker(me);
     zone.gates.forEach(g => drawWaypoint(g, i18nt(`zone.${g.to}`), "#6fa8ff", me, camX, camY));
-    if (zone.lair) drawWaypoint(zone.lair, "Varga", "#ff5a6a", me, camX, camY);
+    if (zone.lair && dist(zone.lair) > 1600) drawWaypoint(zone.lair, "Varga", "#ff5a6a", me, camX, camY);
     const showsPrices = !S.cockpitOn && !me.pilotingFor && ["mine", "salvage"].includes(S.shipMeta?.[me.shipType]?.tool);
     for (const s of me.signals ?? []) drawWaypoint(s, i18nt("explore.signal"), "#b48cff", me, camX, camY);
     if (S.event?.x != null) drawWaypoint(S.event, i18nt(`event.${S.event.kind}.mark`), S.event.kind === "raid" ? "#ff5a6a" : "#7dffb0", me, camX, camY);
@@ -623,7 +667,6 @@ export function drawOnlineHud(camX, camY) {
     drawParty(me, showsPrices ? 384 : S.cockpitOn ? 120 : 290);
 
     const key = bindingText("interact");
-    const dist = o => Math.hypot(o.x - me.x, o.y - me.y);
     const gate = zone.gates.find(g => dist(g) < catalog.gateRange);
     let prompt = null;
     if (myShip().jumpTicks) prompt = i18nt("online.jumping");
@@ -650,8 +693,8 @@ export function drawOnlineHud(camX, camY) {
     if (tool === "mine") drawOreInfo(me, camX, camY);
     drawLaw(me);
     drawHeatGauge(me);
-    drawPower(me, S.cockpitOn ? canvas.height - 280 : canvas.height - 84);
-    if (!S.cockpitOn) {                   // en cabina la bodega va en la consola
+    if (!S.cockpitOn) {                   // en cabina, láser y bodega van en el salpicadero
+      drawPower(me, canvas.height - 84);
       drawCargo(me);
       if (tool === "mine" || tool === "salvage") drawOrePrices();
     }

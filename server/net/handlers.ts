@@ -20,6 +20,25 @@ const { handleOnlineMessage } = require("../online/online.ts");
 const isRoomShip = (type: string): boolean =>
   !!CFG.SHIP_TYPES[type] && !CFG.SHIP_TYPES[type].onlineOnly;
 
+// Disparo desde la cabina en el modo Online: la bala sube o baja con la mira. `flat` es lo
+// que queda de su velocidad en el plano. En las partidas no hay altura.
+function tilt(room: Room, shooter: Player, ship: Player, speed: number): { flat: number; z?: number; vz?: number } {
+  if (!room.online) return { flat: 1 };
+  const pitch = shooter.input?.fp ? Math.max(-1.2, Math.min(1.2, shooter.input.pitch ?? 0)) : 0;
+  const z = ship.z ?? 0, heading = shooter.pilotingFor ? shooter.input?.targetAngle ?? ship.angle : ship.angle;
+  let vz = Math.sin(pitch) * speed + (ship.vz ?? 0);
+  // Ayuda vertical: si la mira pasa cerca de un enemigo, la bala corrige la altura (no el rumbo)
+  let best = 0.16;
+  for (const q of Object.values(room.players)) {
+    if (q.dead || q.team === shooter.team) continue;
+    const dx = q.x - ship.x, dy = q.y - ship.y, d = Math.hypot(dx, dy), dz = (q.z ?? 0) - z;
+    const yaw = Math.atan2(dy, dx) - heading;
+    const off = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw))) + Math.abs(Math.atan2(dz, d) - pitch);
+    if (d < 1100 && off < best) { best = off; vz = dz / Math.max(1, d / (speed * Math.cos(pitch))); }
+  }
+  return { flat: Math.cos(pitch), z, vz };
+}
+
 function handleMessage(ws: any, player: Player, msg: any): void {
   if (handleOnlineMessage(player, rooms[player.roomId as string], msg)) return;
 
@@ -488,11 +507,13 @@ function handleMessage(ws: any, player: Player, msg: any): void {
           oy = pilot.y + hp[0] * sa + hp[1] * ca;
         }
       }
+      const { flat, ...rise } = tilt(room, player, pilot, CFG.TURRET_BULLET_SPEED);
       room.bullets.push({
+        ...rise,
         x: ox, y: oy,
         // Hereda la velocidad del carrier (pilot) para que la bala no se quede atrás.
-        vx: Math.cos(fireAngle) * CFG.TURRET_BULLET_SPEED + (pilot.vx ?? 0),
-        vy: Math.sin(fireAngle) * CFG.TURRET_BULLET_SPEED + (pilot.vy ?? 0),
+        vx: Math.cos(fireAngle) * CFG.TURRET_BULLET_SPEED * flat + (pilot.vx ?? 0),
+        vy: Math.sin(fireAngle) * CFG.TURRET_BULLET_SPEED * flat + (pilot.vy ?? 0),
         team: player.team, ownerId: player.id,
         damage: CFG.TURRET_DAMAGE * (player.damageMult ?? 1),
       });
@@ -505,11 +526,13 @@ function handleMessage(ws: any, player: Player, msg: any): void {
       if (player.empDisabled) return;   // nave apagada por EMP
       if (player.bulletCooldown > 0) return;
       player.bulletCooldown = CFG.BULLET_COOLDOWN;
+      const { flat, ...rise } = tilt(room, player, player, CFG.BULLET_SPEED);
       room.bullets.push({
+        ...rise,
         x: player.x, y: player.y,
         // Hereda la velocidad de la nave para que no la adelante al ir rápido.
-        vx: Math.cos(player.angle) * CFG.BULLET_SPEED + (player.vx ?? 0),
-        vy: Math.sin(player.angle) * CFG.BULLET_SPEED + (player.vy ?? 0),
+        vx: Math.cos(player.angle) * CFG.BULLET_SPEED * flat + (player.vx ?? 0),
+        vy: Math.sin(player.angle) * CFG.BULLET_SPEED * flat + (player.vy ?? 0),
         team: player.team, ownerId: player.id,
         damage: player.bulletDamage ?? CFG.BULLET_DAMAGE,
       });

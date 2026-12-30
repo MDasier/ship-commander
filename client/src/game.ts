@@ -10,7 +10,7 @@
 // (no de correctitud); la extracción ya destapó y arregló los orphans reales.
 // ── Módulos del cliente (ES modules · empaquetados por Vite) ──
 import { applyI18n, onLangChange, setLang } from "./i18n.js";
-import { spawnExplosion, spawnBeamImpact } from "./particles.js";
+import { spawnExplosion, spawnBeamImpact, spawnRockBurst } from "./particles.js";
 import {
   getBindings, rebindKey, resetBindings, onBindingsChange,
   displayKey, bindingText, renderControlesPane, cancelRecording,
@@ -374,6 +374,15 @@ ws.onmessage = e => {
   // Progreso del piloto y datos de la estación: llegan aparte y solo cuando cambian
   if (data.type === "profile") S.profile = data;
 
+  // Una roca ha reventado por pasarse de calor
+  if (data.type === "burst") {
+    S.bursts.push({ ...data, at: performance.now() });
+    spawnRockBurst(data.x, data.y, data.z, data.power);
+    playExplosionSound();
+    const mine = getMe();
+    if (mine) S.shakeMag = Math.max(S.shakeMag, Math.max(0, 1 - Math.hypot(data.x - mine.x, data.y - mine.y) / 900) * (14 + data.power * 10));
+  }
+
   if (data.type === "banner") S.banner = { ...data, at: performance.now() };
 
   // Mineral restante de un asteroide (los asteroides solo viajan enteros en "zone")
@@ -495,6 +504,7 @@ ws.onmessage = e => {
     S.prevPulseIds = seen;
     S.wrecks = data.wrecks || [];
     S.event = data.event || null;
+    S.hazards = data.hazards || [];
     if (!S.online) S.asteroids = data.asteroids || [];
     S.world = data.world || S.world;
     if (data.mineMax) S.mineMax = data.mineMax;

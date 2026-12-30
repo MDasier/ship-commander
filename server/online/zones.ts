@@ -88,8 +88,10 @@ function pickOre(weights: Record<string, number>): string {
   return entries[0][0];
 }
 
-// Asteroides agrupados en campos. Los sólidos (z=0) llevan mineral; el resto es
-// decorado de fondo o cobertura. Se deja libre el entorno de estación y puertas.
+// Asteroides agrupados en campos y repartidos en altura. Los de z=0 cruzan el plano y son
+// los que se chocan y se minan desde arriba; los de encima y debajo (z=±1) solo se
+// alcanzan volando en cabina, y a cambio son más ricos. Se deja libre el entorno de
+// estación, puertas y guarida.
 function createFields(def: ZoneDef): Asteroid[] {
   const clear = [...def.gates.map(g => ({ x: g.x, y: g.y, r: 700 }))];
   if (def.lair) clear.push({ ...def.lair, r: 1300 });
@@ -97,21 +99,22 @@ function createFields(def: ZoneDef): Asteroid[] {
 
   const list: Asteroid[] = [];
   for (const f of def.fields) {
-    for (let i = 0; i < f.count; i++) {
+    for (let i = 0; i < f.count * 1.6; i++) {
       for (let attempt = 0; attempt < 20; attempt++) {
         const a = Math.random() * Math.PI * 2;
         const d = Math.sqrt(Math.random()) * f.r;
         const r = 45 + Math.random() * 85;
         const x = Math.round(f.x + Math.cos(a) * d), y = Math.round(f.y + Math.sin(a) * d);
         if (clear.some(c => Math.hypot(c.x - x, c.y - y) < c.r + r)) continue;
-        if (list.some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + 90)) continue;
-
         const roll = Math.random();
-        const z: -1 | 0 | 1 = roll < 0.75 ? 0 : roll < 0.92 ? -1 : 1;
-        const ast: Asteroid = { id: list.length, x, y, r: Math.round(r), z };
-        if (z === 0) {
+        const z: -1 | 0 | 1 = roll < 0.52 ? 0 : roll < 0.88 ? -1 : 1;
+        const h = Math.round(z === 0 ? (Math.random() - 0.5) * r * 0.7 : z * (r + 110 + Math.random() * 340));
+        if (list.some(o => Math.hypot(o.x - x, o.y - y, (o.h ?? 0) - h) < o.r + r + 90)) continue;
+
+        const ast: Asteroid = { id: list.length, x, y, r: Math.round(r), z, h };
+        if (z === 0 || Math.random() < 0.6) {
           ast.ore = pickOre(def.ores);
-          ast.oreMax = Math.round(r * 0.35 * def.oreMult);
+          ast.oreMax = Math.round(r * 0.35 * def.oreMult * (z === 0 ? 1 : 1.4));
           ast.oreLeft = ast.oreMax;
           // Una de cada tres rocas lleva además una veta de otro mineral de la zona
           const other = pickOre(def.ores);

@@ -3,6 +3,13 @@
 // dependen de estado mutable del juego. Extraido de game.js (Fase A modular).
 
 const SHIP_SHAPES = {
+  // Pilón de escudo del jefe
+  pylon: {
+    body: [[30, 0], [15, -26], [-15, -26], [-30, 0], [-15, 26], [15, 26]],
+    engine: [[0, 0], [0, 0], [0, 0]],
+    hpBarW: 50, uiOffY: -44, shieldR: 40,
+    lines: [[[30, 0], [-30, 0]], [[15, -26], [-15, 26]], [[-15, -26], [15, 26]]],
+  },
   // Naves de oficio del modo Online
   salvager: {
     body: [

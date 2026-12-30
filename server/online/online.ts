@@ -19,6 +19,7 @@ const { stepBoss } = require("./boss.ts");
 const { scan, stepExplore } = require("./explore.ts");
 const { stepEvents } = require("./events.ts");
 const { stepMarket } = require("./market.ts");
+const { stepAltitude } = require("./altitude.ts");
 const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
 const { stationAction } = require("./station.ts");
@@ -43,6 +44,7 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
   p.team = "green";
   p.x = x; p.y = y;
   p.vx = 0; p.vy = 0;
+  p.z = 0; p.vz = 0; p.pitch = 0;
   p.jumpTicks = 0;
   p.mineHeat = 0;
   p.mineBeam = null;
@@ -172,6 +174,7 @@ function stepOnline(room: Room): void {
     // La guarida del jefe es suya: los piratas corrientes no se meten en esa pelea
     const lair = ZONES[room.zoneId!].lair;
     p.inLair = !!lair && Math.hypot(lair.x - p.x, lair.y - p.y) < CFG.ONLINE.BOSS.LEASH;
+    if (!p.dead && !p.docked && !p.pilotingFor) stepAltitude(p, room);
     if (p.isBot) {
       capSpeed(p);
       if (p.wingOf && !p.dead && !p.docked) stepTool(p, room);
@@ -184,6 +187,7 @@ function stepOnline(room: Room): void {
     }
     if (p.pilotingFor) {
       // El piloto se ha desconectado: el tripulante vuelve a la estación
+      p.z = room.players[p.pilotingFor]?.z;
       if (!room.players[p.pilotingFor]) { spawnAtStation(p); notifyPlayer(p.id, "online.pilotLeft"); }
       continue;
     }
@@ -227,6 +231,7 @@ function interact(p: Player, room: Room): void {
     p.mineBeam = null;
     p.x = def.station.x; p.y = def.station.y;
     p.vx = 0; p.vy = 0;
+    p.z = 0; p.vz = 0; p.pitch = 0;
     p.fuel = 100;
     p.flaresLeft = p.maxFlares;
     crewOf(p, room).forEach((g: Player) => { g.docked = true; });

@@ -68,6 +68,9 @@ export const S = {
   // Vista de cabina (render/cockpit.ts)
   cockpit: false,                // el jugador la quiere activada
   cockpitOn: false,              // y ahora mismo se puede mostrar
+  pitch: 0,                      // y cabeceo
+  hazards: [] as Entity[],       // burbujas y marcas de las mecánicas de jefe
+  bursts: [] as Entity[],        // explosiones de roca recientes { x, y, z, power, at }
   heading: 0,                    // rumbo al que se mira en cabina
   lastShotAt: 0,
   event: null as any,            // { kind, x, y }: suceso en curso en la zona

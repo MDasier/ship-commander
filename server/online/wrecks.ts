@@ -28,7 +28,7 @@ function wreckShip(p: Player, room: Room, cargo: Record<string, number> = {}): v
   delete loot.crate;
   const parts = Math.random() < 0.5 ? rnd(1, 2) : 0;
   if (parts) loot.parts = (loot.parts ?? 0) + parts;
-  addWreck(room, p.x, p.y, p.shipType, loot);
+  addWreck(room, p.x, p.y, p.shipType, loot).z = Math.round(p.z ?? 0);
 }
 
 function harvestWreck(w: Wreck): string {

@@ -97,6 +97,9 @@ function applyDamage(room: Room, target: Player, dmg: number, attacker: Player |
   // Modo Online: el entorno de una estación es territorio neutral
   if (attacker && (target.sheltered || attacker.sheltered)) return 0;
   if ((attacker?.boostTicks ?? 0) > 0) dmg *= attacker!.boostMult ?? 1;   // reparado por un aliado con Sobrecarga
+  if (target.immune) return 0;
+  if ((target.exposed ?? 0) > 0) dmg *= 1.5;                              // jefe interrumpido
+  if (target.cast?.left != null) target.cast.left -= dmg;                 // golpear corta su canalización
   if ((target.guardTicks ?? 0) > 0) dmg *= 0.5;                           // tanque provocando
   let dealt = 0;
   if ((target.shield ?? 0) > 0 && dmg > 0) {

@@ -10,7 +10,7 @@ sesión de 20 minutos sea divertida. Los modos actuales (co-op y práctica) no c
 | Mundo | Un sistema de zonas conectadas por saltos rápidos |
 | PvP | Zonas seguras y zonas sin ley, con reputación criminal |
 | Muerte | Se pierde la carga y se paga la reparación. Las mejoras equipadas se recuperan pagando un extra opcional |
-| Cuentas | Discord, o email y contraseña, con 2FA |
+| Cuentas | Solo con Discord o Google, para no guardar más datos de los necesarios |
 | Primera actividad | Minar → vender → mejorar la nave |
 | Roles | Nave especializada más talentos del piloto. Una nave de combate no mina y una minera no hace salvaging |
 | Naves nuevas | Minera, salvager, sanadora y carguero, con nombres propios |
@@ -32,6 +32,8 @@ El progreso vive en memoria y se pierde al reiniciar el servidor.
 - [x] 1.10 Vista de cabina en primera persona, para minar y para usar una torreta
 - [ ] 1.11 Ajustes de ritmo y economía tras las primeras pruebas
 - [x] 1.12 Ficha de cada roca con mineral, precio y valor, y tabla de precios
+- [x] 1.16 Cabina en 3D para todas las naves del Online, con altura real y vuelo vertical
+- [x] 1.17 Rocas a distintas alturas, y rocas que explotan si se abusa de la zona roja
 - [x] 1.14 Láser con encendido por clic y potencia con la rueda; cada roca pide la suya
 - [x] 1.15 Minerales propios de cada zona y rocas con dos vetas
 - [x] 1.13 Tripulación: subir a la nave de un compañero y ocupar una torreta
@@ -44,8 +46,7 @@ ataque, vender y comprar una mejora.
 El hangar, las naves en propiedad y la recuperación de mejoras ya funcionan en memoria
 desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
 
-- [ ] 2.1 Base de datos y acceso con Discord o con email y contraseña
-- [ ] 2.2 2FA y recuperación de cuenta
+- [ ] 2.1 Base de datos y acceso con Discord o Google
 - [ ] 2.3 Guardar créditos, naves, carga y mejoras
 
 ## Fase 3: oficios, ley y reputación
@@ -67,6 +68,7 @@ desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
 - [x] 4.3 Amenaza y provocación: los enemigos eligen objetivo según el rol
 - [x] 4.4 Grupos de hasta 4 pilotos y compañeros contratados de la IA
 - [x] 4.5 The Veil y Varga, jefe con tres fases
+- [x] 4.7 Mecánicas de Varga: marca, canalización, pilones, nova y rayo
 - [ ] 4.6 Más jefes y botín propio
 
 ## Fase 5: mundo vivo

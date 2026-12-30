@@ -49,12 +49,25 @@ function spawnBeamImpact(wx, wy, team) {
 // Acceso a las partículas vivas para la vista de cabina, que las proyecta a su manera.
 function forEachParticle(fn) { particles.forEach(fn); }
 
+// Roca que revienta: fragmentos de piedra incandescente en todas direcciones.
+function spawnRockBurst(wx, wy, wz, power) {
+  for (let i = 0; i < 50 + power * 40; i++) {
+    const angle = Math.random() * Math.PI * 2, speed = Math.random() * 9 + 1.5;
+    particles.push({
+      x: wx, y: wy, z: wz,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      life: 1, decay: Math.random() * 0.02 + 0.012, size: Math.random() * 4.5 + 1.5,
+      color: ["#ffd08a", "#ff8a3a", "#a89a8c", "#6e655c"][(Math.random() * 4) | 0],
+    });
+  }
+}
+
 // Esquirlas que saltan del punto que está cortando el láser de minado.
-function spawnOreSpark(wx, wy, awayAngle, color) {
+function spawnOreSpark(wx, wy, awayAngle, color, wz = 0) {
   const angle = awayAngle + (Math.random() - 0.5) * 2;
   const speed = Math.random() * 4 + 1;
   particles.push({
-    x: wx, y: wy,
+    x: wx, y: wy, z: wz,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     life: 1,
@@ -139,6 +152,6 @@ function drawParticles(ctx, camX, camY) {
 
 // ── Superficie pública del módulo (consumida por game.js como ES module) ──
 export {
-  spawnExplosion, spawnBeamImpact, spawnThrustParticle, spawnOreSpark, forEachParticle, spawnSmokeParticle,
+  spawnExplosion, spawnBeamImpact, spawnThrustParticle, spawnOreSpark, forEachParticle, spawnRockBurst, spawnSmokeParticle,
   updateParticles, drawStars, drawParticles,
 };
