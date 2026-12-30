@@ -68,14 +68,25 @@ function ControlLegend() {
   useEffect(() => onBindingsChange(() => bump((x) => x + 1)), []);
   // La nave cambia en el hangar: se mira de vez en cuando qué controles tiene la actual
   const [tool, setTool] = useState<string | null>(null);
+  const [missiles, setMissiles] = useState(false);
   useEffect(() => {
-    const id = setInterval(() => setTool((getOnline() && getAllShips()?.[getMe()?.shipType]?.tool) || null), 500);
+    const id = setInterval(() => {
+      const me = getMe();
+      setTool((getOnline() && getAllShips()?.[me?.shipType]?.tool) || null);
+      setMissiles((me?.maxMissiles ?? 0) > 0);
+    }, 500);
     return () => clearInterval(id);
   }, []);
   return (
     <div className="absolute bottom-6 right-6 flex flex-col items-end gap-1.5 text-right">
       <span className="gs-eyebrow text-gs-grey-3">{t("hud.legend")}</span>
       <div className="flex flex-col items-end gap-1">
+        {missiles && (
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="text-gs-grey-2">{t("controls.fxLock")}</span>
+            <Cap>{t("controls.kbRClick")}</Cap>
+          </div>
+        )}
         {tool && tool !== "repair" && TOOL_LEGEND.map((r) => (
           <div key={r.cap} className="flex items-center gap-2 text-[12px]">
             <span className="text-gs-grey-2">{t(r.label)}</span>

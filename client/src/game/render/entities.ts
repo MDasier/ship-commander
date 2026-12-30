@@ -3,6 +3,7 @@
 import { S } from "../state";
 import { ctx, getMe, worldToScreen } from "./canvas";
 import { getShapeDef, buildShipPath, drawShipDetail } from "../shapes";
+import { detectRange } from "./sensors";
 
 function drawShip(player, camX, camY) {
   // Los artilleros están dentro del gunship, no se dibujan como nave independiente
@@ -16,7 +17,7 @@ function drawShip(player, camX, camY) {
   const me = getMe();
   const isEnemy = me && player.team !== me.team;
   const dist = me ? Math.hypot(player.x - me.x, player.y - me.y) : 0;
-  const detected = !isEnemy || dist <= (player.radarSignature || 450);
+  const detected = !isEnemy || dist <= detectRange(player);
 
   // ── Ship body ──────────────────────────────────
   ctx.save();

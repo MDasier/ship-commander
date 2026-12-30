@@ -11,6 +11,7 @@ import { buildShipPath, getShapeDef } from "../shapes";
 import { bindingText } from "../controls";
 import { i18nt } from "../../i18n.js";
 import { ORE_COLORS, cargoUsed } from "./online";
+import { detectRange } from "./sensors";
 
 const TAU = Math.PI * 2;
 const UI = "'Nunito Sans', system-ui, sans-serif";
@@ -139,7 +140,7 @@ function drawTargets(me, ship) {
     const c = cockpitPoint(p.x, p.y, p.z ?? 0);
     if (!c) continue;
     const enemy = p.team !== me.team;
-    if (enemy && !p.boss && c.depth > (p.radarSignature || 450) * 1.6) continue;
+    if (enemy && !p.boss && c.depth > detectRange(p) * 1.6) continue;
     const size = p.shipType === "capital" ? 130 : p.shipType === "pylon" ? 34 : 46;
     const r = clamp(size * view.scaleAt(c.depth), 13, 165), q = r * 0.3;
     const col = p.id === S.targetId ? "#ffc619" : p.wanted ? "#ff8a3a" : enemy ? "#ff5a6a" : "#4fe0a0";

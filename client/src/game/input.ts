@@ -13,6 +13,7 @@
 import { S } from "./state";
 import { ws } from "./net";
 import { PING_COOLDOWN_MS, CFG_RESPAWN_DELAY } from "./constants";
+import { lockNearestAim } from "./render/sensors";
 import { hasTool, nextSection, nudgePower, toggleTool } from "./actions";
 import {
   initAudio, playMissileSound, playAlertSound,
@@ -140,6 +141,16 @@ export function installInput(deps: InputDeps) {
     }
 
     // Fallback teclado: misil (el disparo es solo con el ratón)
+    // En el Online, sin objetivo fijado se fija el que esté más cerca de la mira, y si no
+    // se puede disparar se dice por qué
+    if (S.online && bindings.missile && key === bindings.missile && !e.repeat) {
+      const meL = getMe();
+      const notice = (k: string) => window.dispatchEvent(new CustomEvent("game-notice", { detail: { key: k } }));
+      if (meL && !meL.dead && !meL.docked) {
+        if (!(meL.maxMissiles > 0)) notice("missile.none");
+        else if (!S.targetId && !lockNearestAim()) notice("missile.noTarget");
+      }
+    }
     if (bindings.missile && key === bindings.missile && S.targetId) {
       const meM = getMe();
       const ready = meM && (meM.missileCooldown ?? 0) <= 0 &&

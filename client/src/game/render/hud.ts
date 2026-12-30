@@ -4,7 +4,7 @@ import { S } from "../state";
 import { ctx, canvas, getMe } from "./canvas";
 import { i18nt, getLang } from "../../i18n.js";
 import { playVoiceAlert } from "../../sounds.js";
-import { isSheltered, losBlocked } from "./sensors";
+import { detectRange, isSheltered, losBlocked } from "./sensors";
 import { drawOnlineRadar } from "./online";
 
 // HUD del modo oleadas: indicador de oleada/enemigos + banner central temporal.
@@ -191,7 +191,7 @@ function drawRadar() {
         if (losBlocked(me.x, me.y, p.x, p.y)) return;
       } else {
         const dist = Math.hypot(p.x - me.x, p.y - me.y);
-        if (dist > (p.radarSignature || 450)) return;
+        if (dist > detectRange(p)) return;
         if (isSheltered(p.x, p.y)) return;
         if (losBlocked(me.x, me.y, p.x, p.y)) return;
       }
