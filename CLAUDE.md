@@ -109,6 +109,18 @@ Reglas al trabajar aquí:
 - **Tipos de dominio en `types.d.ts`** (ambiente, sin `import`/`export` → globales): usa `Player`, `Room`, `Bullet`, etc. sin importarlos. Como los módulos se importan con `require()`, TS ve los límites entre módulos como `any` (el tipado vive *dentro* de cada módulo y en estos shapes).
 - **Estado compartido:** `rooms` y `clients` viven en `state.ts` y se mutan; nunca se reasignan (la referencia compartida debe permanecer estable). Hay **un único ciclo** de `require` (`rooms` ↔ `broadcast`) resuelto con un `require` perezoso dentro de `broadcastRoomList`.
 
+## Modo Online (mundo abierto)
+
+Hoja de ruta y decisiones de diseño en `docs/online-roadmap.md`. Vive en `server/online/` y reutiliza la física común:
+
+- **Cada zona es una `Room` permanente** con `online: true` (`zones.ts`). No se lista en el lobby, no se borra al vaciarse y se pausa si no hay humanos. `sim/loop.ts` corre las mismas fases y después `stepOnline`, sin oleadas, temporizador ni ganador.
+- **Envío propio** (`snapshot.ts`): cada piloto recibe solo lo cercano (`ONLINE.VIEW_RANGE`) cada `SNAPSHOT_TICKS`, y solo los campos de `PUBLIC_FIELDS` / `OWN_FIELDS`. **Un campo nuevo de `Player` que use el cliente hay que añadirlo ahí.** Los asteroides viajan una vez en el mensaje `zone`; después, solo los cambios de mineral (`ore`).
+- **Mensajes:** el cliente envía `joinOnline` y `{ type: "online", action }` (`undock`, `interact`, `mine`, `sell`, `repair`, `buyShip`, `selectShip`, `upgrade`, `recover`). `handleOnlineMessage` se ejecuta antes que el `switch` normal y descarta los mensajes de sala que aquí no aplican.
+- **Naves exclusivas:** `onlineOnly: true` en `SHIP_TYPES`. No se ofrecen ni se aceptan en co-op ni en práctica.
+- **Progreso** (`profile.ts`): en memoria y ligado a la conexión. Recargar la página lo pierde.
+- **Cliente:** `game/render/online.ts` (canvas) y `ui/Station.tsx` (hangar). `S.online` es `null` fuera de este modo.
+- Economía, minería y piratas se ajustan en `CFG.ONLINE` (`server/config.js`).
+
 ## Ficheros
 
 | Fichero | Rol |

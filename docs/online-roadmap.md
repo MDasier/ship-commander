@@ -20,26 +20,29 @@ sesión de 20 minutos sea divertida. Los modos actuales (co-op y práctica) no c
 
 El progreso vive en memoria y se pierde al reiniciar el servidor.
 
-- [ ] 1.1 Zona online: sala permanente, sin temporizador ni condición de victoria
-- [ ] 1.2 Red: enviar a cada jugador solo lo cercano, y los asteroides una sola vez
-- [ ] 1.3 Botón **Online** el primero del menú, a doble fila y destacado
-- [ ] 1.4 Estación en zona segura: acoplar, vender, reparar y cambiar de nave
-- [ ] 1.5 Nave minera: modelo, láser de minado con animación, minerales y bodega
-- [ ] 1.6 Segunda zona, sin ley y con mejor mineral, y salto de menos de 5 segundos
-- [ ] 1.7 Piratas que patrullan la zona sin ley y atacan a quien lleva carga
-- [ ] 1.8 Muerte: pérdida de carga, coste de reparación y reaparición en la estación
-- [ ] 1.9 Primera mejora comprable, para cerrar el ciclo
+- [x] 1.1 Zona online: sala permanente, sin temporizador ni condición de victoria
+- [x] 1.2 Red: enviar a cada jugador solo lo cercano, y los asteroides una sola vez
+- [x] 1.3 Botón **Online** el primero del menú, a doble fila y destacado
+- [x] 1.4 Estación en zona segura: acoplar, vender, reparar y cambiar de nave
+- [x] 1.5 Nave minera: modelo, láser de minado con animación, minerales y bodega
+- [x] 1.6 Segunda zona, sin ley y con mejor mineral, y salto de menos de 5 segundos
+- [x] 1.7 Piratas que patrullan la zona sin ley y atacan a quien lleva carga
+- [x] 1.8 Muerte: pérdida de carga, coste de reparación y reaparición en la estación
+- [x] 1.9 Primera mejora comprable, para cerrar el ciclo
+- [ ] 1.10 Vista de cabina en primera persona, para minar y para usar una torreta
+- [ ] 1.11 Ajustes de ritmo y economía tras las primeras pruebas
 
 **Terminada cuando:** en 20 minutos se puede salir, minar, saltar, sobrevivir a un
 ataque, vender y comprar una mejora.
 
-## Fase 2: cuentas y hangar
+## Fase 2: cuentas y guardado (se hace la última, después de la fase 5)
+
+El hangar, las naves en propiedad y la recuperación de mejoras ya funcionan en memoria
+desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
 
 - [ ] 2.1 Base de datos y acceso con Discord o con email y contraseña
 - [ ] 2.2 2FA y recuperación de cuenta
 - [ ] 2.3 Guardar créditos, naves, carga y mejoras
-- [ ] 2.4 Hangar: naves en propiedad, módulos y comparación de estadísticas
-- [ ] 2.5 Recuperación opcional de mejoras tras morir
 
 ## Fase 3: oficios, ley y reputación
 
