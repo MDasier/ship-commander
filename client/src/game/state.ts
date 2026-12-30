@@ -27,6 +27,8 @@ export const S = {
   myId: null as string | null,
   roomData: null as any,
   roomList: [] as any[],
+  login: [] as string[],         // proveedores de acceso que ofrece el servidor
+  account: null as string | null, // con cuál se ha entrado (null = invitado)
   shipMeta: null as any,
   worldPresets: null as any,   // { small|medium|large|huge: { w, h, asteroids, label } } del init del servidor
 

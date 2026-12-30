@@ -16,6 +16,9 @@ const { createPlayer } = require("../entities/player.ts");
 const { removeFromRoom, roomList } = require("../rooms/rooms.ts");
 const { handleMessage } = require("./handlers.ts");
 const { handleConfigRequest, adminAuthorized } = require("../admin/adminServer.ts");
+const { handleAuthRequest, accountOf, loginProviders } = require("../auth/routes.ts");
+const { sameOrigin } = require("../auth/session.ts");
+const accounts = require("../auth/accounts.ts");
 
 // dist/ está dos niveles por encima de server/net/
 const clientDir = path.join(__dirname, "../../dist");
@@ -37,6 +40,7 @@ function startGameServer(port: number): any {
     // la API /config y el alias /admin → admin.html. La protección por ADMIN_ACCESS
     // (Basic Auth) la aplica el módulo admin; /admin.html también queda protegido.
     if (handleConfigRequest(req, res)) return;
+    if (handleAuthRequest(req, res)) return;       // acceso con Discord y Google
 
     const rawPath  = req.url === "/" ? "/index.html" : req.url.split("?")[0];
     const reqPath  = rawPath === "/admin" ? "/admin.html" : rawPath;
@@ -67,13 +71,19 @@ function startGameServer(port: number): any {
     console.log(`Game:         http://localhost:${port}`)
   );
 
-  wss.on("connection", (ws: any) => {
+  wss.on("connection", (ws: any, req: any) => {
     const id     = crypto.randomUUID();
     const player = createPlayer(id);
     ws.player    = player;
     clients.set(id, ws);
 
-    send(ws, { type: "init", id, ships: CFG.SHIP_TYPES, worldPresets: WORLD_PRESETS });
+    // La cookie de sesión solo vale si la conexión sale de nuestra propia página
+    const account = sameOrigin(req) ? accountOf(req) : null;
+    accounts.identify(player, account);
+    send(ws, {
+      type: "init", id, ships: CFG.SHIP_TYPES, worldPresets: WORLD_PRESETS,
+      login: loginProviders(), account: accounts.hasAccount(player) ? account!.split(":")[0] : null,
+    });
     send(ws, { type: "rooms", rooms: roomList() });
 
     ws.on("message", (raw: any) => {
@@ -85,6 +95,7 @@ function startGameServer(port: number): any {
     ws.on("close", () => {
       removeFromRoom(player);
       clients.delete(id);
+      accounts.close(player);
       broadcastRoomList();
     });
   });

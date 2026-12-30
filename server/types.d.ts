@@ -338,7 +338,8 @@ interface Player {
   section?: string;            // parte del resto que se desguaza: hull | bay | core
   mineCrack?: number;          // grieta de la roca que se está minando
   cast?: { kind: string; t: number; max: number; left?: number } | null;
-  online?: OnlineProfile;
+  online?: OnlineProfile;      // no enumerable (ver profile.ts): no se difunde en las partidas
+  joining?: boolean;           // cargando su partida guardada
   docked?: boolean;
   ridingWith?: string | null;  // piloto con el que va de tripulante (sobrevive a la muerte de la nave)
   parkedHp?: number;           // casco de su propia nave mientras va en la de otro

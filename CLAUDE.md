@@ -36,7 +36,7 @@ pnpm start            # node server/server.js sirve dist/ en :8080 y :8081
 
 **Configuración en caliente.** `server/config.js` exporta el objeto `CFG` que el game loop lee **cada tick**. `DEFAULTS` (en `config.js`) se fusiona con `config.json` mediante `deepMerge` (los objetos anidados se mergean, los arrays como `WAVES` se reemplazan enteros). El panel admin (`:8081`, sirve `admin.html`) hace `POST /config`, escribe `config.json` y los cambios se aplican **inmediatamente a las partidas en curso** sin reiniciar. → Si añades una variable de juego, declárala en `DEFAULTS` y se editará automáticamente desde el panel.
 
-**Estado en memoria.** No hay base de datos. Las salas viven en RAM y se pierden al reiniciar — comportamiento esperado.
+**Estado en memoria.** Las salas viven en RAM y se pierden al reiniciar — comportamiento esperado. Lo único que se guarda es el progreso del Online de quien entra con cuenta (`server/auth/`).
 
 ## Sincronización servidor ↔ cliente (puntos frágiles)
 
@@ -97,6 +97,7 @@ server/
   ai/
     ai.ts              # computeBotAI, makeBot, helpers de IA
     waves.ts           # spawnWave, manageWaves, WAVES, TEAM_LIVES
+  auth/                # acceso con Discord/Google, sesión y guardado del progreso Online
   admin/
     adminServer.ts     # servidor HTTP del panel admin (PORT+1): GET/POST /config
 ```
@@ -117,7 +118,8 @@ Hoja de ruta y decisiones de diseño en `docs/online-roadmap.md`. Vive en `serve
 - **Envío propio** (`snapshot.ts`): cada piloto recibe solo lo cercano (`ONLINE.VIEW_RANGE`) cada `SNAPSHOT_TICKS`, y solo los campos de `PUBLIC_FIELDS` / `OWN_FIELDS`. **Un campo nuevo de `Player` que use el cliente hay que añadirlo ahí.** Los asteroides viajan una vez en el mensaje `zone`; después, solo los cambios de mineral (`ore`).
 - **Mensajes:** el cliente envía `joinOnline` y `{ type: "online", action }` (`undock`, `interact`, `mine`, `sell`, `repair`, `buyShip`, `selectShip`, `upgrade`, `recover`). `handleOnlineMessage` se ejecuta antes que el `switch` normal y descarta los mensajes de sala que aquí no aplican.
 - **Naves exclusivas:** `onlineOnly: true` en `SHIP_TYPES`. No se ofrecen ni se aceptan en co-op ni en práctica.
-- **Progreso** (`profile.ts`): en memoria y ligado a la conexión. Recargar la página lo pierde.
+- **Progreso** (`profile.ts`): en memoria y ligado a la conexión. Sin cuenta, recargar la página lo pierde. `p.online` es **no enumerable** (se asigna con `setProfile`) porque el co-op difunde el objeto `Player` entero. Un campo nuevo del perfil necesita su valor por defecto en `newProfile`, para que las partidas ya guardadas lo reciban.
+- **Cuentas** (`server/auth/`): acceso solo con Discord o Google (`providers.ts`, `routes.ts`), sesión en cookie firmada (`session.ts`) y guardado en Postgres o en `.data/` (`accounts.ts`). No se guarda nada personal: solo `proveedor:id` y la partida. **El id de cuenta nunca se pone en `Player`.** Si la partida no se puede cargar no se deja entrar, para no sobrescribirla con una vacía. Configuración en `DEPLOY.md`.
 - **Tripulación** (`crew.ts`): reutiliza los vínculos piloto↔artillero del co-op (`pilotingFor`, `gunnerId`, `gunnerIds`). Se sube en la estación (`board`, `kick`, `leaveCrew`), la tripulación cambia de zona con la nave y la recompensa se reparte.
 - `ONLINE_START_CREDITS` y `ONLINE_START_LEVEL` (env) cambian los créditos y el nivel iniciales, para probar sin tener que progresar antes.
 - **Estación** (`station.ts`, `missions.ts`, `profile.ts`): el perfil y los datos de la estación viajan en el mensaje `profile`, solo cuando cambian. Los tipos de encargo son generadores en `missions.ts`; facciones y talentos están en `catalog.ts`. Un talento nuevo necesita su efecto en `applyOnlineStats` y sus textos `talent.*`.

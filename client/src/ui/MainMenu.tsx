@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useI18n } from "../hooks/useI18n";
 import { getPlayerName, setPlayerName, joinOnline, menuPlayOnline, menuSolo, SUPPORT_URL } from "../game";
+import AccountBar from "./AccountBar";
 import { Backdrop, BrandTitle, Icon, InfoDot, LangToggle } from "./ds";
 
 // Menú principal migrado a React (Fase 1), reskin GuildSwarm cockpit con Tailwind.
@@ -65,7 +66,7 @@ export default function MainMenu() {
       <Backdrop />
       <LangToggle lang={lang} onChange={setLang} />
 
-      <div className="relative z-[1] flex min-h-full animate-gs-fade flex-col items-center justify-center gap-11 px-6 py-20">
+      <div className="relative z-[1] flex min-h-full animate-gs-fade flex-col items-center justify-center gap-8 px-6 py-14">
         <BrandTitle size={58} />
 
         {/* Fila de Tag */}
@@ -103,6 +104,8 @@ export default function MainMenu() {
             )}
           </div>
         </div>
+
+        <AccountBar />
 
         {/* Acciones — variante "Cuadr." (grid 2×2) del handoff */}
         <div className="grid w-full max-w-[560px] grid-cols-2 gap-3.5">

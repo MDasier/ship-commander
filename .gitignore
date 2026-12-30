@@ -4,3 +4,5 @@ dist/
 /Ship Commander-handoff.zip
 /.design-handoff/
 aiOLD.ts
+.env
+.data/

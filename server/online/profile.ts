@@ -1,6 +1,6 @@
 // Progreso del piloto en el modo Online: créditos, naves, mejoras, bodega, reputación,
-// nivel y talentos. De momento vive en memoria, ligado a la conexión (la persistencia
-// llega con las cuentas).
+// nivel y talentos. Vive en memoria mientras se juega; con cuenta, auth/accounts.ts lo
+// guarda y lo recupera. Sin cuenta se pierde al desconectar.
 
 const CFG = require("../config");
 const { applyShipStats } = require("../entities/player.ts");
@@ -10,31 +10,57 @@ const { FACTIONS, rankOf, TALENTS, MAX_LEVEL, xpToNext } = require("./catalog.ts
 
 const STARTER_SHIPS = ["miner", "fighter"];
 
+// No enumerable: en las partidas se difunde el objeto Player entero a la sala, y el
+// progreso de cada uno no pinta nada ahí.
+function setProfile(p: Player, profile: OnlineProfile): void {
+  Object.defineProperty(p, "online", { value: profile, writable: true, configurable: true, enumerable: false });
+}
+
+function newProfile(): OnlineProfile {
+  return {
+    // Las variables de entorno sirven para probar sin tener que progresar antes
+    credits: Number(process.env.ONLINE_START_CREDITS) || CFG.ONLINE.START_CREDITS,
+    ship: STARTER_SHIPS[0],
+    owned: [...STARTER_SHIPS],
+    upgrades: {},
+    lost: {},
+    cargo: {},
+    rep: Object.fromEntries(Object.keys(FACTIONS).map(f => [f, 0])),
+    level: Number(process.env.ONLINE_START_LEVEL) || 1,
+    xp: 0,
+    talents: {},
+    missions: [],
+    board: null,
+    modules: [],
+    jobs: [],
+    story: 0,
+    logs: [],
+    wanted: 0,
+    wantedUntil: 0,
+  };
+}
+
 function ensureProfile(p: Player): OnlineProfile {
-  if (!p.online) {
-    p.online = {
-      // Las variables de entorno sirven para probar sin tener que progresar antes
-      credits: Number(process.env.ONLINE_START_CREDITS) || CFG.ONLINE.START_CREDITS,
-      ship: STARTER_SHIPS[0],
-      owned: [...STARTER_SHIPS],
-      upgrades: {},
-      lost: {},
-      cargo: {},
-      rep: Object.fromEntries(Object.keys(FACTIONS).map(f => [f, 0])),
-      level: Number(process.env.ONLINE_START_LEVEL) || 1,
-      xp: 0,
-      talents: {},
-      missions: [],
-      board: null,
-      modules: [],
-      jobs: [],
-      story: 0,
-      logs: [],
-      wanted: 0,
-      wantedUntil: 0,
-    };
-  }
-  return p.online;
+  if (!p.online) setProfile(p, newProfile());
+  return p.online!;
+}
+
+// Perfil guardado → perfil jugable. Rellena lo que no existía cuando se guardó y quita lo
+// que ya no exista en el juego (naves, mercancías, talentos).
+function restoreProfile(p: Player, saved: any): void {
+  const base = newProfile();
+  if (!saved || typeof saved !== "object") { setProfile(p, base); return; }
+  const prof: OnlineProfile = { ...base, ...saved, rep: { ...base.rep, ...saved.rep } };
+  const keep = <T>(o: Record<string, T>, ok: (k: string) => boolean): Record<string, T> =>
+    Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => ok(k)));
+  prof.owned = [...new Set([...STARTER_SHIPS, ...prof.owned])].filter(s => CFG.SHIP_TYPES[s]);
+  if (!prof.owned.includes(prof.ship)) prof.ship = STARTER_SHIPS[0];
+  prof.cargo = keep(prof.cargo, k => k === "crate" || !!CFG.ONLINE.ORES[k]);
+  prof.jobs = prof.jobs.filter(j => CFG.ONLINE.ORES[j.item]);
+  prof.talents = keep(prof.talents, k => !!TALENTS[k]);
+  for (const list of [prof.upgrades, prof.lost]) for (const s of Object.keys(list)) list[s] = keep(list[s], k => !!CFG.ONLINE.UPGRADES[k]);
+  prof.board = null;
+  setProfile(p, prof);
 }
 
 // ── Reputación, nivel y talentos ─────────────────────────────
@@ -151,7 +177,7 @@ const repairPrice = (p: Player): number =>
 const sellBonus = (p: Player): number => 1 + perk(p, "deepcore") + talentBonus(p, "haggler");
 
 module.exports = {
-  ensureProfile, applyOnlineStats, cargoUsed, upgradeLevel, rank, perk, addRep, addXp,
+  ensureProfile, restoreProfile, applyOnlineStats, cargoUsed, upgradeLevel, rank, perk, addRep, addXp,
   talentBonus, freePoints, learnTalent,
   upgradePrice, shipPrice, recoverPrice, repairPrice, sellBonus,
 };

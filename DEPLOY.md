@@ -9,7 +9,7 @@ server/server.js   puerto 8081 — HTTP (panel admin → dist/admin.html + API /
 
 El cliente se empaqueta con **Vite** (`npm run build` → `dist/`). En producción el propio `server.js` sirve `dist/` en el puerto 8080; no hace falta ningún servidor web separado. La URL del WebSocket en el cliente es dinámica (`location.host` + `/ws`), por lo que funciona en local, en producción y vía túnel sin cambiar ningún archivo.
 
-No hay base de datos. El estado de las partidas vive en memoria y se pierde al reiniciar el proceso (comportamiento esperado).
+El estado de las partidas vive en memoria y se pierde al reiniciar el proceso (comportamiento esperado). Lo único que se guarda es el progreso del modo Online de quien entra con cuenta (ver «Cuentas»).
 
 ---
 
@@ -33,8 +33,58 @@ Por qué Vite no toca el servidor: las partidas viven en memoria y requieren un 
 | Variable | Default | Descripción |
 |---|---|---|
 | `PORT` | `8080` | Puerto del servidor de juego + cliente |
+| `ADMIN_ACCESS` | — | Contraseña del panel admin. Imprescindible si el servidor es público |
+| `SESSION_SECRET` | aleatorio en cada arranque | Clave con la que se firman las sesiones. Sin ella, cada reinicio cierra las sesiones |
+| `DATABASE_URL` | — | Postgres donde se guarda el progreso. En local, sin ella, se guarda en `.data/` |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | — | Acceso con Discord. Sin ellas no se ofrece |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — | Acceso con Google. Sin ellas no se ofrece |
+| `PUBLIC_URL` | la de Render, o la de la petición | Dirección pública, solo si se usa un dominio propio |
 
 El puerto del panel admin es siempre `PORT + 1` (o `8081` si `PORT` no está definido). Ajústalo en `server.js` si la plataforma no lo permite.
+
+---
+
+## Cuentas
+
+El acceso es solo con Discord o Google. Se guardan el identificador que da el proveedor y la partida; ni correo, ni nombre, ni contraseña. Todo es opcional: sin configurar nada, se juega como invitado y el progreso se pierde al salir. Basta con configurar uno de los dos proveedores.
+
+En las direcciones de retorno, `PROVEEDOR` es `discord` o `google`. Tienen que coincidir letra por letra:
+
+```
+https://ship-commander.onrender.com/auth/PROVEEDOR/callback
+http://localhost:8080/auth/PROVEEDOR/callback     (pnpm start)
+http://localhost:5173/auth/PROVEEDOR/callback     (desarrollo con Vite)
+```
+
+### 1. Base de datos (Neon)
+
+1. Crear una cuenta en <https://neon.com> y un proyecto con el plan gratuito, en una región cercana a la del servicio de Render.
+2. Pulsar **Connect** y copiar la cadena `postgresql://…`. Es `DATABASE_URL`. La tabla se crea sola.
+
+### 2. Discord
+
+1. En <https://discord.com/developers/applications>, **New Application**.
+2. En **OAuth2**, añadir las tres direcciones de retorno en **Redirects** y guardar.
+3. Copiar **Client ID** y **Client Secret** (con **Reset Secret**).
+
+### 3. Google
+
+1. En <https://console.cloud.google.com>, crear un proyecto y abrir **Google Auth Platform**. Rellenar el nombre de la aplicación y el correo de contacto, con público **Externo**.
+2. En **Clientes**, crear uno de tipo **Aplicación web** y añadir las tres direcciones en **URIs de redireccionamiento autorizados**.
+3. Copiar **ID de cliente** y **Secreto del cliente**.
+4. En **Público**, pulsar **Publicar aplicación** para que pueda entrar cualquiera.
+
+### 4. Render
+
+En el servicio, **Environment**, añadir `DATABASE_URL`, `SESSION_SECRET` y las claves de cada proveedor. Al guardar, Render vuelve a desplegar. `SESSION_SECRET` es cualquier texto largo y aleatorio:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+En Render, sin `DATABASE_URL` no se ofrece el acceso, porque su disco se borra en cada despliegue.
+
+Para probar en local, copiar `.env.example` como `.env` y rellenarlo. Las claves van solo en `.env` y en Render: nunca en el repositorio ni en un chat.
 
 ---
 
@@ -69,7 +119,7 @@ Cualquiera de las tres detecta Node.js automáticamente. Ahora hay un paso de bu
 
 > Asegúrate de que la plataforma use Node **24.16+** (lo declara `engines` en `package.json`).
 
-**Sobre el panel admin en producción:** el puerto 8081 normalmente no estará expuesto públicamente en PaaS. Es intencionado — el panel no tiene autenticación. Si necesitas acceder al panel en producción, usa un túnel SSH o expón el puerto manualmente con restricción de IP.
+**Panel admin en producción:** se sirve también en el puerto del juego, en `/admin`, porque estas plataformas solo exponen uno. Define `ADMIN_ACCESS`: es la contraseña que se pide para entrar (el usuario puede ser cualquiera). **Sin ella, cualquiera puede cambiar la configuración del juego.**
 
 ---
 
@@ -125,7 +175,7 @@ Si hay problemas de WS detrás de un proxy: asegurarse de que se pasan las cabec
 
 ## Notas
 
-- **Sin autenticación.** Cualquiera con la URL puede unirse. Para acceso restringido, un proxy con basic auth es suficiente en esta fase.
-- **Panel admin** (`puerto 8081`) no debe exponerse públicamente. Solo para uso en local o acceso vía SSH tunnel.
+- **Acceso abierto.** Cualquiera con la URL puede jugar; la cuenta solo sirve para guardar el progreso del Online. Para acceso restringido, un proxy con basic auth es suficiente en esta fase.
+- **Panel admin** (`/admin` y puerto `PORT + 1`): protégelo con `ADMIN_ACCESS` siempre que el servidor sea público.
 - **Sin límite** de salas o jugadores más allá de la RAM disponible. Para grupos pequeños no es un problema.
 - El estado de las salas se pierde al reiniciar el proceso. Es el comportamiento esperado.

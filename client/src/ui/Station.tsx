@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "../hooks/useI18n";
-import { getAllShips, getMe, getOnline, onlineSend, roomLeave } from "../game";
+import { getAccount, getAllShips, getMe, getOnline, onlineSend, roomLeave } from "../game";
 import { ShipPreview } from "./ds";
 import CrewTab from "./station/CrewTab";
 import HangarTab from "./station/HangarTab";
@@ -61,6 +61,8 @@ export default function Station() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="m-0 font-display text-[34px] font-black leading-tight">{t(`station.${online.zone.id}`)}</h1>
           <span className="gs-hud-mono text-[26px] font-bold text-gs-gold-bright">{money(me.online.credits)}</span>
+          {/* Con acceso disponible, avisar a quien juega sin cuenta de que no se guarda */}
+          {getAccount().login.length > 0 && !getAccount().account && <p className="m-0 w-full text-[14px] text-gs-grey-2">{t("account.guest")}</p>}
         </header>
 
         <nav className="flex flex-wrap gap-2 border-b border-gs-rule/15" aria-label={t(`station.${online.zone.id}`)}>

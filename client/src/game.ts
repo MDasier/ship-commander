@@ -278,6 +278,12 @@ function roomToggleReady() { if (S.uiState === "inRoom") roomSend({ type: "ready
 function roomSwitchTeam() { roomSend({ type: "switchTeam" }); }
 function roomLeave() { returnToLobby(); }
 
+// Cómo ha ido el acceso: el servidor vuelve a "/?login=ok|error|cancelled". Se lee una vez
+// y se limpia de la barra de direcciones.
+const loginResult = new URLSearchParams(location.search).get("login");
+if (loginResult) history.replaceState(null, "", location.pathname);
+function getAccount() { return { login: S.login, account: S.account, result: loginResult }; }
+
 // ── Navegación del menú principal ──────────────
 let _menuScreen = "mainMenu";
 function showMenuScreen(name) {
@@ -339,6 +345,8 @@ ws.onmessage = e => {
 
   if (data.type === "init") {
     S.myId = data.id;
+    S.login = data.login || [];
+    S.account = data.account || null;
     if (data.worldPresets) S.worldPresets = data.worldPresets;
     if (data.ships) buildShipCards(data.ships);
     applyName();
@@ -719,7 +727,7 @@ export {
   getPlayerName, setPlayerName, menuPlayOnline, menuSolo, menuMain, getMenuScreen, SUPPORT_URL,
   isEverConnected,
   // Modo Online (puente para React)
-  joinOnline, onlineSend, getOnline, getAllShips,
+  getAccount, joinOnline, onlineSend, getOnline, getAllShips,
   // Datos de nave + práctica solo (puente para React)
   getShips, getWorldPresets, drawShipPreview, startSolo,
   // Lista de salas Co-op (puente para React)

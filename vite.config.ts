@@ -38,6 +38,8 @@ export default defineConfig({
     proxy: {
       // WebSocket del juego → servidor autoritativo (:8080), path "/ws".
       "/ws": { target: "ws://localhost:8080", ws: true },
+      // Acceso con Discord y Google → servidor del juego
+      "/auth": { target: "http://localhost:8080" },
       // API del panel admin (GET/POST /config) → servidor admin (:8081).
       "/config": { target: "http://localhost:8081", changeOrigin: true },
     },

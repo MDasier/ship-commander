@@ -41,13 +41,13 @@ El progreso vive en memoria y se pierde al reiniciar el servidor.
 **Terminada cuando:** en 20 minutos se puede salir, minar, saltar, sobrevivir a un
 ataque, vender y comprar una mejora.
 
-## Fase 2: cuentas y guardado (se hace la última, después de la fase 5)
+## Fase 2: cuentas y guardado
 
-El hangar, las naves en propiedad y la recuperación de mejoras ya funcionan en memoria
-desde la fase 1. Aquí falta que el progreso se conserve entre sesiones.
+Se guardan solo el identificador del proveedor y la partida. Para activarlo hay que crear
+las claves y la base de datos: pasos en `DEPLOY.md`, apartado «Cuentas».
 
-- [ ] 2.1 Base de datos y acceso con Discord o Google
-- [ ] 2.3 Guardar créditos, naves, carga y mejoras
+- [x] 2.1 Acceso con Discord o Google, cerrar sesión y borrar los datos
+- [x] 2.2 Guardar y recuperar el progreso (Postgres, o ficheros en local)
 
 ## Fase 3: oficios, ley y reputación
 
@@ -90,7 +90,6 @@ fase, junto a la mecánica que las usa.
   arrancar. El disco no es permanente, así que nada se puede guardar en ficheros. No
   permite enviar correo por SMTP (puertos 25, 465 y 587).
 - **Render Postgres:** caduca a los 30 días. Descartado.
-- **Supabase:** 500 MB, con sistema de cuentas incluido. Se pausa tras una semana sin
-  uso. Es la opción propuesta, para no programar a mano contraseñas y 2FA. Antes de
-  empezar la fase 2 hay que confirmar Discord, 2FA y el límite de correos.
-- **Neon:** 1 GB, no se pausa por inactividad. Es la alternativa.
+- **Supabase:** 500 MB. Se pausa tras una semana sin uso. Descartado: sin contraseñas ni
+  correos, su sistema de cuentas no hace falta.
+- **Neon:** 1 GB, no se pausa por inactividad. Es la opción elegida.

@@ -27,7 +27,8 @@ const { stepPirates } = require("./pirates.ts");
 const { stationAction } = require("./station.ts");
 const { onCargoLost } = require("./missions.ts");
 const { FACTIONS, RANKS, TALENTS, xpToNext, MAX_LEVEL } = require("./catalog.ts");
-const { ensureProfile, applyOnlineStats, talentBonus } = require("./profile.ts");
+const accounts = require("../auth/accounts.ts");
+const { ensureProfile, restoreProfile, applyOnlineStats, talentBonus } = require("./profile.ts");
 
 const hasHumans = (room: Room): boolean => Object.values(room.players).some(p => !p.isBot);
 
@@ -95,6 +96,25 @@ function spawnAtStation(p: Player): void {
   p.input = {};
   applyOnlineStats(p);
   enterZone(p, START_ZONE, x, y);
+}
+
+// Entrada con cuenta: antes de aparecer hay que tener su partida cargada.
+async function openAndJoin(p: Player): Promise<void> {
+  if (p.joining) return;
+  p.joining = true;
+  try {
+    await accounts.open(p, restoreProfile, (old: Player) => {
+      notifyPlayer(old.id, "account.elsewhere");
+      removeFromRoom(old);
+      clients.get(old.id)?.close(4001);
+    });
+    if (clients.has(p.id)) joinOnline(p);
+  } catch (e: any) {
+    console.warn(`No se ha podido cargar una partida: ${e?.message}`);
+    notifyPlayer(p.id, "account.loadError");
+  } finally {
+    p.joining = false;
+  }
 }
 
 function joinOnline(p: Player): void {
@@ -272,7 +292,9 @@ const SHIP_CONTROLS = new Set(["shoot", "missile", "flare", "special", "beamChar
 // Devuelve true si el mensaje queda resuelto (o descartado) aquí.
 function handleOnlineMessage(p: Player, room: Room | undefined, msg: any): boolean {
   if (msg.type === "joinOnline") {
-    if (!room?.online) joinOnline(p);
+    if (room?.online) return true;
+    if (accounts.hasAccount(p)) void openAndJoin(p);
+    else joinOnline(p);
     return true;
   }
   if (!room?.online) return msg.type === "online";
