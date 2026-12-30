@@ -79,7 +79,9 @@ function makeBot(room: Room, shipType: string): Player {
 // ─────────────────────────────────────────────────────────────
 
 function applyWorldBoundaryAvoidance(bot: Player, room: Room): void {
-  const margin = room.worldW * 0.25;
+  // Margen fijo y estrecho: el empuje supera al motor de los bots, así que un margen
+  // proporcional al mundo convertía todo el anillo exterior en zona segura.
+  const margin = 800;
 
   let ax = 0;
   let ay = 0;
@@ -194,9 +196,10 @@ function generatePatrolPoint(room: Room): Vec2 {
 }
 
 function botPatrolFormation(bot: Player, room: Room, objective: Vec2): void {
-  const squad = Object.values(room.players)
-    .filter(p => p.isBot && !p.dead && !p.pilotingFor)
-    .sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Escuadrón: la oleada entera, o el bot en solitario si patrulla por libre
+  const squad = bot.waveMember
+    ? Object.values(room.players).filter(p => p.waveMember && !p.dead)
+    : [bot];
 
   const n = squad.length || 1;
   const idx = Math.max(0, squad.findIndex(p => p.id === bot.id));
@@ -216,9 +219,13 @@ function botPatrolFormation(bot: Player, room: Room, objective: Vec2): void {
   const d = Math.hypot(slotX - bot.x, slotY - bot.y);
   const ang = Math.atan2(slotY - bot.y, slotX - bot.x);
 
+  // Velocidad proporcional a la distancia al slot: si va más rápido suelta gas y el
+  // DAMP frena. Sin este tope los bots se pasan de largo y la formación se deshace.
+  const maxSpeed = Math.min(14, 2 + d * 0.02);
+
   bot.input = {
     targetAngle: d > 80 ? ang : heading,
-    thrust: d > 80,
+    thrust: d > 80 && Math.hypot(bot.vx, bot.vy) < maxSpeed,
     inertiaDamp: true,
   };
 
@@ -257,43 +264,27 @@ function computeBotAI(bot: Player, room: Room): void {
     return;
   }
 
-  const dist = Math.hypot(enemy.x - bot.x, enemy.y - bot.y);
-  const health = botHealthFrac(bot);
-
-  const ally = nearestAlly(bot, room);
+  const dist = Math.hypot(enemy.x - bot.x, enemy.y - bot.y) || 1;
 
   // ── MODE FSM ─────────────────────────────
-  if (health < 0.30) bot.mode = "retreat";
+  if (botHealthFrac(bot) < (CFG.AI_REGROUP_HEALTH_FRAC ?? 0.35)) bot.mode = "retreat";
   else if (dist < (CFG.AI_DETECT_RANGE ?? 1600)) bot.mode = "engage";
   else bot.mode = "patrol";
 
-  const FIRE_RANGE = 850;
-
   // ── PATROL ───────────────────────────────
+  // La oleada comparte objetivo (si no, cada bot tira hacia un punto distinto y no
+  // hay formación); un bot suelto usa sus propios waypoints aleatorios.
   if (bot.mode === "patrol") {
+    if (bot.waveMember && room.waveObjective) {
+      botPatrolFormation(bot, room, room.waveObjective);
+      return;
+    }
 
-    if (!bot.waypoint || Date.now() > bot.waypointUntil) {
+    if (!bot.waypoint || Date.now() > (bot.waypointUntil ?? 0)) {
       bot.waypoint = generatePatrolPoint(room);
       bot.waypointUntil = Date.now() + 8000 + Math.random() * 4000;
     }
-
     botPatrolFormation(bot, room, bot.waypoint);
-    return;
-  }
-
-  // ── RETREAT ──────────────────────────────
-  if (bot.mode === "retreat") {
-    const safeX = ally ? ally.x : room.worldW / 2;
-    const safeY = ally ? ally.y : room.worldH / 2;
-
-    const ang = Math.atan2(safeY - bot.y, safeX - bot.x);
-
-    bot.input = {
-      targetAngle: ang,
-      thrust: true,
-      inertiaDamp: true
-    };
-
     return;
   }
 
@@ -305,45 +296,51 @@ function computeBotAI(bot: Player, room: Room): void {
       botDeployFlare(bot, room);
     } else {
       const away = Math.atan2(bot.y - missile.y, bot.x - missile.x);
-      const safe = steerAroundAsteroids(bot, room, away);
-
-      bot.input = {
-        targetAngle: safe,
-        thrust: true,
-        inertiaDamp: true
-      };
+      bot.input = { targetAngle: away, thrust: true, inertiaDamp: true };
+      bot.beamCharging = false;
       return;
     }
   }
 
-  // ── LEAD AIM ─────────────────────────────
+  // ── RETREAT ──────────────────────────────
+  // Huye hacia un aliado; si está solo o ya lo tiene al lado, se aleja del enemigo.
+  if (bot.mode === "retreat") {
+    const ally = nearestAlly(bot, room);
+    const fleeAngle = (ally && Math.hypot(ally.x - bot.x, ally.y - bot.y) > 240)
+      ? Math.atan2(ally.y - bot.y, ally.x - bot.x)
+      : Math.atan2(bot.y - enemy.y, bot.x - enemy.x);
+
+    bot.input = { targetAngle: fleeAngle, thrust: true, inertiaDamp: true };
+    bot.beamCharging = false;
+    return;
+  }
+
+  // ── AIM PREDICTIVO ───────────────────────
   const projSpeed = bot.shipType === "capital" ? 1e9 : (CFG.BULLET_SPEED || 10);
-  const t = Math.min(dist / projSpeed, 60);
+  const t = Math.min(dist / projSpeed, 60) * (CFG.AI_LEAD_FACTOR ?? 1);
 
   const aimX = enemy.x + (enemy.vx || 0) * t;
   const aimY = enemy.y + (enemy.vy || 0) * t;
 
-  const leadAngle = Math.atan2(aimY - bot.y, aimX - bot.x) + (bot.aimJitter ?? 0);
+  const leadAngle =
+    Math.atan2(aimY - bot.y, aimX - bot.x) + (bot.aimJitter ?? 0);
 
-  const diff = Math.atan2(Math.sin(leadAngle - bot.angle), Math.cos(leadAngle - bot.angle));
-  const aligned = Math.abs(diff) < (CFG.AI_FIRE_CONE ?? 0.16);
+  const diff = Math.atan2(
+    Math.sin(leadAngle - bot.angle),
+    Math.cos(leadAngle - bot.angle)
+  );
 
-  const lowHealth = health < (CFG.AI_REGROUP_HEALTH_FRAC ?? 0.35);
+  const cone = CFG.AI_FIRE_CONE ?? 0.16;
+  const aligned = Math.abs(diff) < cone;
 
-  // ── MOVEMENT ENGAGE ──────────────────────
-  const standoff = (bot.shipType === "bomber" || bot.shipType === "gunship" || bot.shipType === "capital");
+  const standoff =
+    (bot.shipType === "bomber" ||
+     bot.shipType === "gunship" ||
+     bot.shipType === "capital");
 
-  if (lowHealth) {
-    const flee = Math.atan2(bot.y - enemy.y, bot.x - enemy.x);
-
-    bot.input = {
-      targetAngle: flee,
-      thrust: true,
-      inertiaDamp: true
-    };
-
-  } else if (standoff) {
-
+  // ── MOVIMIENTO ENGAGE ────────────────────
+  if (standoff) {
+    // Naves pesadas: mantienen su distancia preferida encarando al objetivo
     const band = 170;
     const input: PlayerInput = { targetAngle: leadAngle, inertiaDamp: true };
 
@@ -351,25 +348,29 @@ function computeBotAI(bot: Player, room: Room): void {
     else if (dist < bot.distTarget! - band) input.reverse = true;
 
     bot.input = input;
-
   } else {
+    // Cazas: pasadas de ataque (approach → break), nunca se quedan parados
+    const now = Date.now();
+    const tooClose = dist < (CFG.AI_PASS_DISTANCE ?? 260);
 
-    if (dist > FIRE_RANGE) {
-      bot.input = {
-        targetAngle: leadAngle,
-        thrust: true,
-        inertiaDamp: true
-      };
-    } else {
-      bot.input = {
-        targetAngle: leadAngle,
-        thrust: false,
-        inertiaDamp: true
-      };
+    if (bot.attackPhase === "approach" && (tooClose || now > bot.phaseUntil!)) {
+      bot.attackPhase = "break";
+      if (Math.random() < 0.5) bot.orbitDir! *= -1;
+      bot.phaseUntil = now + 800 + Math.random() * 700;
+    } else if (bot.attackPhase === "break" && now > bot.phaseUntil!) {
+      bot.attackPhase = "approach";
+      bot.phaseUntil = now + (CFG.AI_ATTACK_RUN_TIME ?? 2600);
     }
+
+    const away = Math.atan2(bot.y - enemy.y, bot.x - enemy.x);
+    bot.input = {
+      targetAngle: bot.attackPhase === "approach" ? leadAngle : away + bot.orbitDir! * 0.6,
+      thrust: true,
+      inertiaDamp: true,
+    };
   }
 
-  // ── COMBAT ───────────────────────────────
+  // ── COMBATE ──────────────────────────────
 
   if (bot.shipType === "capital") {
     if (aligned && dist < CFG.CAPITAL_BEAM_RANGE) {
@@ -386,8 +387,8 @@ function computeBotAI(bot: Player, room: Room): void {
     return;
   }
 
-  if (aligned && dist < FIRE_RANGE && (bot.bulletCooldown ?? 0) <= 0) {
-    bot.bulletCooldown = Math.round(CFG.BULLET_COOLDOWN * 1.5);
+  if (aligned && dist < (CFG.AI_BULLET_RANGE ?? 820) && (bot.bulletCooldown ?? 0) <= 0) {
+    bot.bulletCooldown = Math.round(CFG.BULLET_COOLDOWN * (CFG.AI_FIRE_COOLDOWN_MULT ?? 1.5));
 
     room.bullets.push({
       x: bot.x,
@@ -402,11 +403,10 @@ function computeBotAI(bot: Player, room: Room): void {
 
   const missileChance =
     (CFG.AI_MISSILE_CHANCE ?? 0.012) *
-    (bot.shipType === "bomber" ? 4 : 1);
+    (bot.shipType === "bomber" ? (CFG.AI_BOMBER_MISSILE_MULT ?? 4) : 1);
 
   if (
-    !lowHealth &&
-    Math.abs(diff) < (CFG.AI_FIRE_CONE ?? 0.16) * 2.5 &&
+    Math.abs(diff) < cone * 2.5 &&
     dist < 1300 &&
     (bot.missileCooldown ?? 0) <= 0 &&
     (bot.maxMissiles ?? 0) > 0 &&

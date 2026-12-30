@@ -21,7 +21,27 @@ function spawnWave(room: Room, n: number): void {
     ships.push(wave.boss ? "fighter" : wave.ships[i % wave.ships.length]);
   }
 
-  ships.forEach((t: string) => makeBot(room, t));
+  ships.forEach((t: string) => {
+    const bot = makeBot(room, t);
+    bot.waveMember = true;   // patrulla en formación con el resto de la oleada
+  });
+}
+
+// Objetivo común del escuadrón: un punto cercano a un humano vivo, para que la
+// oleada acabe encontrando a los jugadores. Se renueva cada WAVE_OBJECTIVE_MS.
+const WAVE_OBJECTIVE_MS = 15000;
+
+function pickWaveObjective(room: Room): Vec2 & { createdAt: number } {
+  const humans = Object.values(room.players).filter(p => !p.isBot && !p.pilotingFor && !p.dead);
+  const target = humans[Math.floor(Math.random() * humans.length)];
+  const scatter = CFG.AI_DETECT_RANGE ?? 1600;
+  const clamp = (v: number, max: number) => Math.max(0, Math.min(max, v));
+
+  return {
+    x: clamp((target?.x ?? room.worldW / 2) + (Math.random() - 0.5) * scatter, room.worldW),
+    y: clamp((target?.y ?? room.worldH / 2) + (Math.random() - 0.5) * scatter, room.worldH),
+    createdAt: Date.now(),
+  };
 }
 
 // Gestiona la progresión de oleadas de una sala.
@@ -63,6 +83,7 @@ function manageWaves(room: Room): void {
 
       spawnWave(room, room.wave!);
       room.waveState = "active";
+      room.waveObjective = pickWaveObjective(room);
 
       setWaveBanner(
         room,
@@ -76,7 +97,10 @@ function manageWaves(room: Room): void {
   if (livingBots === 0) {
     room.waveState = "intermission";
     room.waveTimer = 5 * FPS;
+    room.waveObjective = null;
     setWaveBanner(room, "wave.cleared", room.wave);
+  } else if (!room.waveObjective || Date.now() - room.waveObjective.createdAt > WAVE_OBJECTIVE_MS) {
+    room.waveObjective = pickWaveObjective(room);
   }
 }
 

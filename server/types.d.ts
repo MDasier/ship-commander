@@ -205,12 +205,16 @@ interface Player {
 
   // Bots (IA)
   isBot?: boolean;
-  currentTargetId?: string;
+  currentTargetId?: string | null;
   aimJitter?: number;
   orbitDir?: number;
   attackPhase?: "approach" | "break";
   phaseUntil?: number;
   distTarget?: number;
+  mode?: "patrol" | "engage" | "retreat";
+  waypoint?: Vec2 | null;      // destino de patrulla (bots sin objetivo de oleada)
+  waypointUntil?: number;
+  waveMember?: boolean;        // pertenece al escuadrón de la oleada actual
 }
 
 // Sala / partida. Estructuras de proyectiles y efectos viven aquí.
@@ -249,6 +253,7 @@ interface Room {
   waveState?: "intermission" | "active" | null;
   waveTimer?: number;
   teamLives?: number;
+  waveObjective?: (Vec2 & { createdAt: number }) | null;   // punto al que avanza el escuadrón
   waveBanner?: unknown;
   waveBannerKey?: string;
   waveBannerN?: number;
