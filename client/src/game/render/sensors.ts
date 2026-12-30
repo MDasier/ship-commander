@@ -62,7 +62,7 @@ export function lockNearestAim(): boolean {
   return !!best;
 }
 
-// Variante para el clic derecho (mismo comportamiento de ciclado).
+// Variante para la tecla de fijar (mismo comportamiento de ciclado).
 export function cycleTargetByRadar() {
   const enemies = radarVisibleEnemies();
   if (enemies.length === 0) { S.targetId = null; return; }

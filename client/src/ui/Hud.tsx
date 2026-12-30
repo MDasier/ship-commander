@@ -28,7 +28,7 @@ const ROWS: { label: string; id: string }[] = [
 // reasignar; las fijas llevan su tecla literal.
 const ACTION_LEGEND: { action: string; label: string }[] = [
   { action: "special", label: "hud.legSpecial" },
-  { action: "missile", label: "hud.legMissile" },
+  { action: "lock", label: "controls.lock" },
   { action: "flare", label: "controls.flare" },
   { action: "scan", label: "hud.legScan" },
   { action: "inertiaDamp", label: "hud.legInertia" },

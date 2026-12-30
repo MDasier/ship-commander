@@ -63,6 +63,22 @@ export function installInput(deps: InputDeps) {
     toggleCockpit,
   } = deps;
 
+  const notice = (key: string) => window.dispatchEvent(new CustomEvent("game-notice", { detail: { key } }));
+
+  // Misil (clic derecho) al objetivo fijado. En el Online, sin objetivo se fija el que esté
+  // más cerca de la mira, y si no se puede disparar se dice por qué.
+  function launchMissile(me: any) {
+    if (S.online) {
+      if (me.docked) return;
+      if (!(me.maxMissiles > 0)) { notice("missile.none"); return; }
+      if (!S.targetId && !lockNearestAim()) { notice("missile.noTarget"); return; }
+    }
+    const ready = S.targetId && (me.missileCooldown ?? 0) <= 0 && (me.missilesActive ?? 0) < (me.maxMissiles ?? 0);
+    if (!ready) { playAlertSound("noMissile"); return; }      // sin objetivo, sin misiles o en recarga
+    ws.send(JSON.stringify({ type: "missile", targetId: S.targetId }));
+    playMissileSound();
+  }
+
   // Si la ventana pierde el foco o se oculta la pestaña, soltamos todo.
   addEventListener("blur", clearKeys);
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearKeys(); });
@@ -86,8 +102,7 @@ export function installInput(deps: InputDeps) {
       S.mouseLeftHeld = true;
       fireWeapon();
     } else if (e.button === 2) {
-      // Clic der: ciclar objetivo; al pasar del último → deslockear
-      cycleTargetByRadar();
+      launchMissile(me);
     }
   });
 
@@ -140,26 +155,13 @@ export function installInput(deps: InputDeps) {
       if (me && !me.dead) S.inertiaDampActive = !S.inertiaDampActive;
     }
 
-    // Fallback teclado: misil (el disparo es solo con el ratón)
-    // En el Online, sin objetivo fijado se fija el que esté más cerca de la mira, y si no
-    // se puede disparar se dice por qué
-    if (S.online && bindings.missile && key === bindings.missile && !e.repeat) {
+    // Fijar objetivo: cada pulsación pasa al siguiente y tras el último lo quita
+    if (bindings.lock && key === bindings.lock && !e.repeat) {
       const meL = getMe();
-      const notice = (k: string) => window.dispatchEvent(new CustomEvent("game-notice", { detail: { key: k } }));
       if (meL && !meL.dead && !meL.docked) {
-        if (!(meL.maxMissiles > 0)) notice("missile.none");
-        else if (!S.targetId && !lockNearestAim()) notice("missile.noTarget");
-      }
-    }
-    if (bindings.missile && key === bindings.missile && S.targetId) {
-      const meM = getMe();
-      const ready = meM && (meM.missileCooldown ?? 0) <= 0 &&
-        (meM.missilesActive ?? 0) < (meM.maxMissiles ?? 0);
-      if (ready) {
-        ws.send(JSON.stringify({ type: "missile", targetId: S.targetId }));
-        playMissileSound();
-      } else {
-        playAlertSound("noMissile");   // sin misiles disponibles / en recarga
+        const had = S.targetId;
+        cycleTargetByRadar();
+        if (S.online && !had && !S.targetId) notice("missile.noTarget");
       }
     }
 

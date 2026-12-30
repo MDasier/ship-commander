@@ -12,6 +12,9 @@ type Bindings = Record<string, string | null>;
 let bindings: Bindings = { ...DEFAULT_BINDINGS };
 try {
   const saved = JSON.parse(localStorage.getItem("spacetactics_bindings") || "null");
+  // Antes Q lanzaba el misil y el clic derecho fijaba; ahora es al revés. Quien hubiera
+  // elegido otra tecla para el misil la conserva para fijar.
+  if (saved?.missile) { saved.lock ??= saved.missile; delete saved.missile; }
   if (saved) bindings = { ...DEFAULT_BINDINGS, ...saved };
 } catch (_) { }
 
