@@ -18,7 +18,7 @@ const PROVIDERS: Record<string, Provider> = {
     clientId: process.env.DISCORD_CLIENT_ID,
     clientSecret: process.env.DISCORD_CLIENT_SECRET,
     async userId(token) {
-      const r = await fetch(DISCORD.user, { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(10000) });
+      const r = await fetch(DISCORD.user, { headers: DISCORD.headers(token.access_token), signal: AbortSignal.timeout(10000) });
       if (!r.ok) throw new Error(`discord user ${r.status}`);
       return (await r.json() as any).id;
     },
@@ -40,7 +40,12 @@ const PROVIDERS: Record<string, Provider> = {
   },
 };
 
-const DISCORD = { user: "https://discord.com/api/users/@me" };
+const DISCORD = {
+  user: "https://discord.com/api/users/@me",
+  revoke: "https://discord.com/api/oauth2/token/revoke",
+  // Discord exige este formato de User-Agent; sin él puede bloquear la petición
+  headers: (token: string) => ({ Authorization: `Bearer ${token}`, "User-Agent": `DiscordBot (https://nodejs.org, ${process.versions.node})` }),
+};
 
 const enabled = (): string[] => Object.keys(PROVIDERS).filter(k => PROVIDERS[k].clientId && PROVIDERS[k].clientSecret);
 
