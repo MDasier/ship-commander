@@ -114,7 +114,7 @@ function stepPirates(room: Room): void {
   if (alive >= CFG.ONLINE.PIRATES || now < (room.nextPirateAt ?? 0)) return;
 
   const bot: Player = makeBot(room, Math.random() < 0.6 ? "fighter" : "interceptor");
-  bot.name = "PIRATA";
+  bot.name = "PIRATE";
   // Nunca encima de una puerta: se podría morir nada más saltar
   const gates = ZONES[room.zoneId!].gates;
   const people = Object.values(room.players).filter(p => !p.isBot);

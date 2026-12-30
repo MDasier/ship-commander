@@ -231,7 +231,7 @@ const DEFAULTS = {
     },
     // Solo modo Online (onlineOnly): no aparece ni se acepta en co-op / práctica.
     miner: {
-      label: "Barrena",
+      label: "Auger",
       desc: "Minera ligera · Láser de extracción · Sin cañón",
       onlineOnly: true,
       mining: true,

@@ -16,8 +16,8 @@ const WORLD_PRESETS: Record<string, WorldPreset> = {
 const MAX_PLAYERS = 20;
 
 const BOT_NAMES: Record<string, string> = {
-  interceptor: "INTERCEPTOR", fighter: "CAZA", bomber: "BOMBARDERO",
-  gunship: "CAÑONERA", capital: "CAPITAL", emp: "DISRUPTOR",
+  interceptor: "INTERCEPTOR", fighter: "FIGHTER", bomber: "BOMBER",
+  gunship: "GUNSHIP", capital: "CAPITAL", emp: "DISRUPTOR",
 };
 
 module.exports = { FPS, WORLD_PRESETS, MAX_PLAYERS, BOT_NAMES };
