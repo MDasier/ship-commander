@@ -11,6 +11,7 @@ const { stepEffects } = require("./effects.ts");
 const { manageWaves } = require("../ai/waves.ts");
 const { buildState } = require("../net/serialize.ts");
 const { broadcastRoom } = require("../net/broadcast.ts");
+const { hasHumans, stepOnline, broadcastOnline } = require("../online/online.ts");
 
 // Resuelve el ganador (aniquilación total o tiempo agotado con cascada de criterios).
 function resolveVictory(room: Room): void {
@@ -52,12 +53,20 @@ function resolveVictory(room: Room): void {
 function update(broadcast: boolean = true): void {
   Object.values(rooms).forEach(room => {
     if (room.status !== "playing") return;
+    if (room.online && !hasHumans(room)) return;   // zona vacía: en pausa
 
     stepPlayers(room);
     collideAsteroids(room);
     stepBullets(room);
     stepMissiles(room);
     stepEffects(room);
+
+    // ── Mundo abierto: sin oleadas, temporizador ni ganador, y con su propio envío
+    if (room.online) {
+      stepOnline(room);
+      broadcastOnline(room, broadcast);
+      return;
+    }
 
     // ── Oleadas (solo práctica)
     if (room.waveMode) manageWaves(room);

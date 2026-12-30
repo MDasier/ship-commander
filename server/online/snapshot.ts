@@ -1,0 +1,68 @@
+// Estado que recibe cada piloto en el modo Online. A diferencia de las partidas
+// normales (toda la sala a todos, 60/s), aquí cada uno recibe solo lo que tiene cerca,
+// a menor frecuencia y con los campos que el cliente usa. Los asteroides se envían una
+// vez al entrar en la zona y después solo los cambios de mineral.
+
+const CFG = require("../config");
+const { clients } = require("../state.ts") as { clients: Map<string, any> };
+
+const PUBLIC_FIELDS = [
+  "id", "name", "team", "dead", "hp", "maxHp", "shield", "maxShield", "fuel", "x", "y", "vx", "vy",
+  "angle", "shipType", "radarSignature", "hitFlash", "shieldFlash", "shieldHitAngle", "beamHit",
+  "beamCharge", "emp", "empDisabled", "isBot", "docked", "mineBeam", "jumpTicks",
+  "kills", "deaths", "assists", "damageDealt",
+] as const;
+
+const OWN_FIELDS = [
+  "missileCooldown", "maxMissiles", "flaresLeft", "maxFlares", "lockedOnMe", "lockedByMissile",
+  "empCooldown", "mineCooldown", "online", "cargoMax", "mineHeat", "mineLock",
+] as const;
+
+const round = (v: unknown): unknown =>
+  typeof v === "number" && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
+
+function pick(p: Player, fields: readonly string[], out: Record<string, unknown> = {}): Record<string, unknown> {
+  for (const f of fields) {
+    const v = (p as any)[f];
+    if (v !== undefined && v !== null) out[f] = round(v);
+  }
+  return out;
+}
+
+function sendSnapshots(room: Room, step: number): void {
+  const all = Object.values(room.players);
+  const range = CFG.ONLINE.VIEW_RANGE;
+
+  for (const me of all) {
+    if (me.isBot) continue;
+    const ws = clients.get(me.id);
+    if (!ws || ws.readyState !== 1) continue;
+    // Cliente que no da abasto: se salta este envío en vez de acumular memoria
+    if (ws.bufferedAmount > 256 * 1024) continue;
+
+    const near = <T extends Vec2>(list: T[]): T[] =>
+      list.filter(o => Math.abs(o.x - me.x) < range && Math.abs(o.y - me.y) < range);
+
+    const players: Record<string, unknown> = {};
+    for (const p of near(all)) if (!p.docked || p === me) players[p.id] = pick(p, PUBLIC_FIELDS);
+    players[me.id] = pick(me, OWN_FIELDS, pick(me, PUBLIC_FIELDS));
+
+    ws.send(JSON.stringify({
+      type: "state",
+      step,                       // ticks de simulación entre envíos (para interpolar)
+      players,
+      bullets: near(room.bullets).map(b => ({ x: round(b.x), y: round(b.y), vx: round(b.vx), vy: round(b.vy), team: b.team })),
+      missiles: near(room.missiles),
+      beams: room.beams.filter(b => Math.hypot(b.x1 - me.x, b.y1 - me.y) < range),
+      empPulses: near(room.empPulses),
+      mines: near(room.mines),
+      flare: near(room.flare),
+      killFeed: room.killFeed,
+      mineMax: CFG.MINE_MAX_ACTIVE,
+      winner: null,
+      timeLeft: null,
+    }));
+  }
+}
+
+module.exports = { sendSnapshots };

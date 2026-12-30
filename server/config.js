@@ -229,6 +229,69 @@ const DEFAULTS = {
       // Casco triangular ancho y corto (pico en la proa)
       collider: { front: 24, rear: -30.4, radius: 50 },
     },
+    // Solo modo Online (onlineOnly): no aparece ni se acepta en co-op / práctica.
+    miner: {
+      label: "Barrena",
+      desc: "Minera ligera · Láser de extracción · Sin cañón",
+      onlineOnly: true,
+      mining: true,
+      noGun: true,
+      cargo: 40,                 // unidades de mineral
+      onlineSpeed: 13,
+      maxHp: 220,
+      thrustMult: 0.8,
+      turnMult: 0.8,
+      dragVal: null,
+      fuelRegenMult: 2.2,
+      maxMissiles: 0,
+      missileCooldown: 200,
+      radarSignature: 1600,
+      maxFlares: 10,
+      maxShield: 80,
+      shieldRegenRate: 6,
+      shieldRegenDelay: 4,
+      collider: { front: 24, rear: -24, radius: 22 },
+    },
+  },
+
+  // ── Modo Online (mundo abierto)
+  ONLINE: {
+    SNAPSHOT_TICKS: 2,           // un envío de estado cada N ticks (2 = 30/s)
+    VIEW_RANGE: 2600,            // px alrededor del piloto que se le envían
+    MAX_SPEED: 16,               // px/tick; una nave puede fijar el suyo con onlineSpeed
+    START_CREDITS: 500,
+    DOCK_RANGE: 280,
+    GATE_RANGE: 240,
+    JUMP_TICKS: 120,             // carga del salto (~2s)
+    RESPAWN_MS: 4000,
+    REPAIR_COST_PER_HP: 1,
+    RECOVER_FRACTION: 0.4,       // recuperar mejoras perdidas cuesta esta parte de su precio
+    // Minería
+    MINING_RANGE: 380,
+    MINING_RATE: 0.8,            // unidades/s fuera de la franja óptima
+    MINING_SWEET: [0.55, 0.85],  // franja óptima de calor del láser
+    MINING_SWEET_MULT: 3,
+    MINING_HEAT: 0.22,           // calor/s con el láser sobre mineral
+    MINING_COOL: 0.45,           // calor/s que pierde al soltarlo
+    MINING_OVERLOAD_DAMAGE: 45,
+    ORE_RESPAWN_MS: 180000,
+    ORES: {
+      ferrite: { price: 9 },
+      cobalt:  { price: 20 },
+      heliox:  { price: 45 },
+    },
+    // Mejoras por nave. Cada nivel cuesta el doble que el anterior.
+    UPGRADES: {
+      laser:  { price: 400, max: 3, step: 0.35, ships: ["miner"] },
+      cargo:  { price: 500, max: 3, step: 0.4,  ships: ["miner"] },
+      shield: { price: 450, max: 3, step: 0.3 },
+      engine: { price: 600, max: 3, step: 0.15 },
+    },
+    SHIP_PRICES: { interceptor: 4000, bomber: 9000, emp: 12000 },
+    // Piratas de la zona sin ley
+    PIRATES: 4,
+    PIRATE_RESPAWN_MS: 20000,
+    PIRATE_BOUNTY: 150,
   },
 
   // ── Artilleros de Capital (3 torretas)

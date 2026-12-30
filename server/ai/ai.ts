@@ -232,6 +232,23 @@ function botPatrolFormation(bot: Player, room: Room, objective: Vec2): void {
   bot.beamCharging = false;
 }
 
+// Patrulla de un bot sin escuadrón: waypoints aleatorios.
+function patrolAlone(bot: Player, room: Room): void {
+  if (!bot.waypoint || Date.now() > (bot.waypointUntil ?? 0)) {
+    bot.waypoint = generatePatrolPoint(room);
+    bot.waypointUntil = Date.now() + 8000 + Math.random() * 4000;
+  }
+  botPatrolFormation(bot, room, bot.waypoint!);
+}
+
+// Distancia a la que un bot se lanza a por su objetivo. En el modo Online los piratas
+// buscan botín: a quien va con la bodega vacía lo detectan bastante más tarde.
+function detectRange(enemy: Player, room: Room): number {
+  const range = CFG.AI_DETECT_RANGE ?? 1600;
+  const loaded = Object.keys(enemy.online?.cargo ?? {}).length > 0;
+  return room.online && !loaded ? range * 0.6 : range;
+}
+
 // ─────────────────────────────────────────────────────────────
 // MAIN AI
 // ─────────────────────────────────────────────────────────────
@@ -258,6 +275,13 @@ function computeBotAI(bot: Player, room: Room): void {
 
   const enemy = room.players[bot.currentTargetId as string];
 
+  // Bot suelto (pirata) sin nadie a la vista: sigue patrullando en vez de pararse
+  if ((!enemy || enemy.dead) && !bot.empDisabled && !bot.waveMember) {
+    bot.mode = "patrol";
+    patrolAlone(bot, room);
+    return;
+  }
+
   if (!enemy || enemy.dead || bot.empDisabled) {
     bot.input = { inertiaDamp: true };
     bot.beamCharging = false;
@@ -268,7 +292,7 @@ function computeBotAI(bot: Player, room: Room): void {
 
   // ── MODE FSM ─────────────────────────────
   if (botHealthFrac(bot) < (CFG.AI_REGROUP_HEALTH_FRAC ?? 0.35)) bot.mode = "retreat";
-  else if (dist < (CFG.AI_DETECT_RANGE ?? 1600)) bot.mode = "engage";
+  else if (dist < detectRange(enemy, room)) bot.mode = "engage";
   else bot.mode = "patrol";
 
   // ── PATROL ───────────────────────────────
@@ -280,11 +304,7 @@ function computeBotAI(bot: Player, room: Room): void {
       return;
     }
 
-    if (!bot.waypoint || Date.now() > (bot.waypointUntil ?? 0)) {
-      bot.waypoint = generatePatrolPoint(room);
-      bot.waypointUntil = Date.now() + 8000 + Math.random() * 4000;
-    }
-    botPatrolFormation(bot, room, bot.waypoint);
+    patrolAlone(bot, room);
     return;
   }
 

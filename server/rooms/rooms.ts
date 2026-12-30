@@ -83,6 +83,18 @@ function removeFromRoom(player: Player): void {
   const room = rooms[player.roomId];
   if (!room) return;
 
+  // Zona Online: es permanente y no tiene tripulación ni lobby al que avisar
+  if (room.online) {
+    delete room.players[player.id];
+    player.roomId = null;
+    player.docked = false;
+    player.mining = false;
+    player.mineBeam = null;
+    player.jumpTicks = 0;
+    if (CFG.SHIP_TYPES[player.shipType]?.onlineOnly) player.shipType = "fighter";
+    return;
+  }
+
   // Limpiar vínculos de tripulación (artillero y/o piloto, Gunship y Capital)
   detachGunner(room, player);     // si era artillero, libera su plaza
   // Si pilotaba una nave con torretas y la partida está en curso, su tripulación
@@ -118,7 +130,7 @@ function removeFromRoom(player: Player): void {
 }
 
 function roomList(): any[] {
-  return Object.values(rooms).filter(r => !r.solo).map(r => ({
+  return Object.values(rooms).filter(r => !r.solo && !r.online).map(r => ({
     id:               r.id,
     name:             r.name || "Nueva sala",
     players:          Object.keys(r.players).length,

@@ -14,8 +14,15 @@ const { applyShipStats, killPlayer } = require("../entities/player.ts");
 const { spawnPos, spawnSafePos, createAsteroids } = require("../entities/spawn.ts");
 const { fireEmpPulse, dropMine, fireCapitalBeam } = require("../sim/weapons.ts");
 const { setWaveBanner, TEAM_LIVES } = require("../ai/waves.ts");
+const { handleOnlineMessage } = require("../online/online.ts");
+
+// Naves elegibles en co-op y práctica (las del modo Online solo se usan allí).
+const isRoomShip = (type: string): boolean =>
+  !!CFG.SHIP_TYPES[type] && !CFG.SHIP_TYPES[type].onlineOnly;
 
 function handleMessage(ws: any, player: Player, msg: any): void {
+  if (handleOnlineMessage(player, rooms[player.roomId as string], msg)) return;
+
   if (msg.type === "getRooms") {
     send(ws, { type: "rooms", rooms: roomList() });
     return;
@@ -25,7 +32,7 @@ function handleMessage(ws: any, player: Player, msg: any): void {
     const raw = String(msg.name || "").trim();
     player.name = raw.replace(/[^\w\sÀ-ɏ\-\.]/g, "").slice(0, 16) || "Pilot";
     const room = rooms[player.roomId];
-    if (room) broadcastRoom(room, { type: "roomUpdate", room });
+    if (room && !room.online) broadcastRoom(room, { type: "roomUpdate", room });
     return;
   }
 
@@ -62,7 +69,7 @@ function handleMessage(ws: any, player: Player, msg: any): void {
 
     joinRoom(player, room);
     player.team = "green";
-    if (CFG.SHIP_TYPES[msg.shipType]) player.shipType = msg.shipType;
+    if (isRoomShip(msg.shipType)) player.shipType = msg.shipType;
     send(ws, { type: "roomJoined", roomId: room.id });
     startGame(room);          // arranca ya (1 jugador); gameValid=false → sin condición de victoria
 
@@ -82,7 +89,7 @@ function handleMessage(ws: any, player: Player, msg: any): void {
 
   if (msg.type === "joinRoom") {
     const room = rooms[msg.roomId];
-    if (!room || room.solo) return;
+    if (!room || room.solo || room.online) return;
     if (room.status === "playing" && !room.allowJoinMidGame) return;
     if (Object.keys(room.players).length >= MAX_PLAYERS) return;
     joinRoom(player, room);
@@ -226,7 +233,7 @@ function handleMessage(ws: any, player: Player, msg: any): void {
   if (msg.type === "selectShip") {
     const room = rooms[player.roomId];
     if (!room) return;
-    if (!CFG.SHIP_TYPES[msg.shipType]) return;
+    if (!isRoomShip(msg.shipType)) return;
     const inLobby = room.status === "waiting";
     const deadInGame = room.status === "playing" && player.dead;
     if (!inLobby && !deadInGame) return;

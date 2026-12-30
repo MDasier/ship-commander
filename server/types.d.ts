@@ -26,11 +26,34 @@ interface PlayerInput {
   inertiaDamp?: boolean;
 }
 
+// Puerta de salto entre zonas del modo Online.
+interface ZoneGate {
+  x: number;
+  y: number;
+  to: string;
+}
+
+// Progreso del piloto en el modo Online (server/online/profile.ts).
+interface OnlineProfile {
+  credits: number;
+  ship: string;
+  owned: string[];
+  upgrades: Record<string, Record<string, number>>;   // nave → mejora → nivel
+  lost: Record<string, Record<string, number>>;       // mejoras perdidas al morir, recuperables
+  cargo: Record<string, number>;                      // mineral → unidades
+}
+
 interface Asteroid {
   x: number;
   y: number;
   r: number;
   z: -1 | 0 | 1;   // profundidad: -1 detrás, 0 sólido, 1 flotante (cubre)
+  // Solo modo Online
+  id?: number;
+  ore?: string;
+  oreMax?: number;
+  oreLeft?: number;
+  oreRespawnAt?: number;
 }
 
 // Cápsula de colisión en coords de mundo: segmento proa(f)→popa(r) + radio.
@@ -203,6 +226,22 @@ interface Player {
   lockedByMissile?: boolean;
   targetId?: string | null;
 
+  // Modo Online
+  online?: OnlineProfile;
+  docked?: boolean;
+  deathSettled?: boolean;      // ya se cobró esta muerte
+  killedBy?: string | null;
+  bountyPaid?: boolean;        // piratas: recompensa ya entregada
+  jumpTicks?: number;          // cuenta atrás del salto en curso
+  cargoMax?: number;
+  cargoFullWarned?: boolean;
+  mining?: boolean;            // láser pulsado
+  mineRate?: number;
+  mineProgress?: number;
+  mineHeat?: number;           // 0..1
+  mineLock?: number;           // ticks bloqueado tras una sobrecarga
+  mineBeam?: { x: number; y: number; hit: boolean } | null;
+
   // Bots (IA)
   isBot?: boolean;
   currentTargetId?: string | null;
@@ -246,6 +285,12 @@ interface Room {
   durationS?: number;
   gameValid?: boolean;
   shipsDestroyed?: boolean;
+
+  // Modo Online: zona permanente (server/online/zones.ts)
+  online?: boolean;
+  zoneId?: string;
+  ticksSinceSnapshot?: number;
+  nextPirateAt?: number;
 
   // Oleadas
   waveMode?: boolean;

@@ -187,6 +187,7 @@ function killPlayer(p: Player, killer: Player | null, weapon: string, room: Room
   p.empDisabled = false;
   p.deaths++;
   p.deadAt = now;
+  p.killedBy = killer?.id ?? null;
   p.respawnReadyAt = now + ((CFG.RESPAWN_DELAY ?? 5) * 1000);
   room.shipsDestroyed = true;
 

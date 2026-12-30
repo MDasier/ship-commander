@@ -8,7 +8,7 @@ const { computeBotAI, steerAroundAsteroids, applyWorldBoundaryAvoidance } = requ
 
 function stepPlayers(room: Room): void {
   Object.values(room.players).forEach((p: Player) => {
-    if (p.dead) return;
+    if (p.dead || p.docked) return;
 
     // Artillero: sincronizar al piloto y procesar su turno
     if (p.pilotingFor) {
