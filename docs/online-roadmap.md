@@ -36,6 +36,8 @@ El progreso vive en memoria y se pierde al reiniciar el servidor.
 - [x] 1.17 Rocas a distintas alturas, y rocas que explotan si se abusa de la zona roja
 - [x] 1.14 Láser con encendido por clic y potencia con la rueda; cada roca pide la suya
 - [x] 1.15 Minerales propios de cada zona y rocas con dos vetas
+- [x] 1.18 Vuelo más claro: cámara que se aleja y se adelanta, asistente de vuelo, aviso de
+  roca en el rumbo, mira adelantada y más sensación de velocidad en cabina
 - [x] 1.13 Tripulación: subir a la nave de un compañero y ocupar una torreta
 
 **Terminada cuando:** en 20 minutos se puede salir, minar, saltar, sobrevivir a un
@@ -89,6 +91,10 @@ fase, junto a la mecánica que las usa.
 - **Render:** se duerme tras 15 minutos sin tráfico y tarda alrededor de un minuto en
   arrancar. El disco no es permanente, así que nada se puede guardar en ficheros. No
   permite enviar correo por SMTP (puertos 25, 465 y 587).
+- **Tráfico de Render:** 5 GB de salida al mes, y los mensajes del juego cuentan. Sin tarjeta
+  asociada, al agotarse se para el servicio hasta el mes siguiente; con tarjeta, cobra
+  0,15 $ por GB. Medido con los mensajes comprimidos: unos 15-20 MB por hora y jugador en el
+  Online (antes 275) y unos 85 en co-op y práctica.
 - **Render Postgres:** caduca a los 30 días. Descartado.
 - **Supabase:** 500 MB. Se pausa tras una semana sin uso. Descartado: sin contraseñas ni
   correos, su sistema de cuentas no hace falta.

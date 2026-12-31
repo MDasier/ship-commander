@@ -158,9 +158,12 @@ export function createView(before) {
   }
 
   // ── Polvo y chispas ──────────────────────────────────────────
-  const DUST = 620, BOX = 1000, dust = Array.from({ length: DUST }, () => [Math.random() * BOX, Math.random() * BOX, Math.random() * BOX]);
+  const DUST = 950, BOX = 1000, dust = Array.from({ length: DUST }, () => [Math.random() * BOX, Math.random() * BOX, Math.random() * BOX]);
   const dustPos = new Float32Array(DUST * 6), dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
-  const dustMesh = new THREE.LineSegments(dustGeo, new THREE.LineBasicMaterial({ color: 0x9db4d8, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  // Cada mota es una estela que se apaga hacia la cola
+  const dustCol = new Float32Array(DUST * 6); for (let i = 0; i < DUST; i++) dustCol.set([0.72, 0.83, 1], i * 6);
+  dustGeo.setAttribute("color", new THREE.BufferAttribute(dustCol, 3));
+  const dustMesh = new THREE.LineSegments(dustGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   dustMesh.frustumCulled = false; scene.add(dustMesh);
   const SPARKS = 1400, sparkPos = new Float32Array(SPARKS * 3), sparkCol = new Float32Array(SPARKS * 3), sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3)); sparkGeo.setAttribute("color", new THREE.BufferAttribute(sparkCol, 3));
@@ -168,7 +171,10 @@ export function createView(before) {
   sparks.frustumCulled = false; scene.add(sparks);
 
   function updateDust(ship) {
-    const p = camera.position, sx = -(ship.vx || 0) * 2.4, sy = -(ship.vz || 0) * 2.4, sz = -(ship.vy || 0) * 2.4;
+    // Con la velocidad, las motas se estiran y brillan más
+    const p = camera.position, fast = Math.min(1, Math.hypot(ship.vx || 0, ship.vy || 0, ship.vz || 0) / 16), k = 1.6 + fast * 3.6;
+    const sx = (ship.vx || 0) * k, sy = (ship.vz || 0) * k, sz = (ship.vy || 0) * k;
+    dustMesh.material.opacity = 0.45 + fast * 0.4;
     for (let i = 0; i < DUST; i++) {
       const w = (v, c) => { const d = (((v - c) % BOX) + BOX) % BOX; return c + d - BOX / 2; };
       const x = w(dust[i][0], p.x), y = w(dust[i][1], p.y), z = w(dust[i][2], p.z);
@@ -288,7 +294,7 @@ export function createView(before) {
     frames = slow = 0;
   }
 
-  const sway = { x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0 };
+  const sway = { x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0 }, clamp = (v, m) => Math.max(-m, Math.min(m, v));
   return {
     el, screens: () => inside.screens,
     show(on) { el.style.display = on ? "block" : "none"; },
@@ -300,19 +306,20 @@ export function createView(before) {
       return { x: (v1.x * 0.5 + 0.5) * W, y: (-v1.y * 0.5 + 0.5) * H, depth, front: depth > 4, dx, dy };
     },
     scaleAt: (depth) => H / (2 * Math.tan((camera.fov * Math.PI) / 360) * depth),
-    render({ ship, me, kind, eye, heading, pitch, roll, stick }) {
+    render({ ship, me, kind, eye, heading, pitch, roll, stick, turn, push }) {
       const now = performance.now();
       resize(); adapt(now);
       const key = `${S.online?.zone.id}|${S.asteroids.length}|${S.asteroids[0]?.x}`;
       if (key !== zoneKey) { zoneKey = key; buildZone(); }
       setKind(kind);
 
-      const shake = S.shakeMag * 0.35, j = () => (Math.random() - 0.5) * shake;
+      // Vibración: impactos, y un temblor leve de los motores a fondo
+      const shake = S.shakeMag * 0.35 + Math.max(0, push) * 0.16, j = () => (Math.random() - 0.5) * shake;
       camera.position.set(eye.x + j(), eye.z + 7 + j(), eye.y + j());
       v1.set(Math.cos(heading) * Math.cos(pitch), Math.sin(pitch), Math.sin(heading) * Math.cos(pitch)).add(camera.position);
       camera.up.set(0, 1, 0); camera.lookAt(v1); camera.rotateZ(roll);
       const speed = Math.hypot(ship.vx || 0, ship.vy || 0, ship.vz || 0), jump = ship.jumpTicks ? 1 - ship.jumpTicks / (S.online?.catalog.jumpTicks || 120) : 0;
-      const fov = 62 + Math.min(11, speed * 0.7) + jump * 34;
+      const fov = 62 + Math.min(17, speed * 0.95) + push * 5 + jump * 34;
       if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.09; camera.updateProjectionMatrix(); }
       camera.updateMatrixWorld();
 
@@ -340,9 +347,11 @@ export function createView(before) {
       // La cabina se retrasa un poco con las aceleraciones, como si tuviera peso
       const lx = v1.set(ship.vx || 0, ship.vz || 0, ship.vy || 0).applyQuaternion(q1.copy(camera.quaternion).invert());
       const ax = lx.x - sway.px, ay = lx.y - sway.py, az = lx.z - sway.pz; sway.px = lx.x; sway.py = lx.y; sway.pz = lx.z;
-      sway.x += (-ax * 0.02 - sway.x) * 0.1; sway.y += (-ay * 0.02 - sway.y) * 0.1; sway.z += (-az * 0.02 - sway.z) * 0.1;
-      inside.root.position.set(sway.x + stick.x * -0.012 + j() * 0.004, sway.y + stick.y * 0.01 + j() * 0.004, sway.z);
-      inside.root.rotation.z = -roll * 0.12;
+      const give = (a, now) => (clamp(-a * 0.09, 0.05) - now) * 0.1;
+      sway.x += give(ax, sway.x); sway.y += give(ay, sway.y); sway.z += give(az, sway.z);
+      inside.root.position.set(sway.x + stick.x * -0.012 + j() * 0.004, sway.y + stick.y * 0.01 + j() * 0.004, sway.z - push * 0.025);
+      // Al girar, el morro va por delante de la cabeza del piloto
+      inside.root.rotation.set(-turn.y * 0.022, -turn.x * 0.026, -roll * 0.14);
       inside.stick.rotation.set(-stick.y * 0.35, 0, -stick.x * 0.45);
       inside.guns.position.z = Math.max(0, 1 - (now - S.lastShotAt) / 120) * 0.16;
       composer.render();

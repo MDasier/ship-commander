@@ -14,6 +14,7 @@ import { S } from "./state";
 import { ws } from "./net";
 import { PING_COOLDOWN_MS, CFG_RESPAWN_DELAY } from "./constants";
 import { lockNearestAim } from "./render/sensors";
+import { shipOnScreen } from "./render/flight";
 import { hasTool, nextSection, nudgePower, toggleTool } from "./actions";
 import {
   initAudio, playMissileSound, playAlertSound,
@@ -280,9 +281,8 @@ export function installInput(deps: InputDeps) {
     if (abilityReady && !S.abilityWasReady) playAbilityReadySound();
     S.abilityWasReady = abilityReady;
     const bindings = getBindings();
-    const targetAngle = S.cockpitOn
-      ? S.heading
-      : Math.atan2(S.mouseY - canvas.height / 2, S.mouseX - canvas.width / 2);
+    const ship = shipOnScreen();       // la cámara no siempre está centrada en la nave
+    const targetAngle = S.cockpitOn ? S.heading : Math.atan2(S.mouseY - ship.y, S.mouseX - ship.x);
     ws.send(JSON.stringify({
       type: "input",
       thrust: !!(bindings.thrust && keys[bindings.thrust]),

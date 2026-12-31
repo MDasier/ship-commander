@@ -1,7 +1,7 @@
 // @ts-nocheck
 // ── Render de entidades: naves, torretas, proyectiles, minas, bengalas ─
 import { S } from "../state";
-import { ctx, getMe, worldToScreen } from "./canvas";
+import { ctx, getMe, view, worldToScreen } from "./canvas";
 import { getShapeDef, buildShipPath, drawShipDetail } from "../shapes";
 import { detectRange } from "./sensors";
 
@@ -317,6 +317,9 @@ function drawShip(player, camX, camY) {
 
   // ── HUD elements (only if detected) ───────────
   if (!player.dead && detected) {
+    // Barras y nombre conservan su tamaño aunque la cámara se aleje
+    ctx.save();
+    ctx.translate(pos.x, pos.y + shape.uiOffY); ctx.scale(1 / view.zoom, 1 / view.zoom); ctx.translate(-pos.x, -pos.y - shape.uiOffY);
     const hw = shape.hpBarW;
     const offY = shape.uiOffY;   // negative = above ship
 
@@ -353,6 +356,7 @@ function drawShip(player, camX, camY) {
     ctx.textAlign = "center";
     ctx.fillText(player.name || "Pilot", pos.x, pos.y + (hasShield ? offY - 12 : offY - 6));
     ctx.restore();
+    ctx.restore();
   }
 
   // ── Target lock reticle (estilo space-sim) ──
@@ -372,6 +376,8 @@ function drawTargetReticle(sx, sy, target) {
   const pulse = 0.7 + 0.3 * Math.sin(now / 220);
   const col = "255,70,70"; // rojo hostil
 
+  ctx.save();
+  ctx.translate(sx, sy); ctx.scale(1 / view.zoom, 1 / view.zoom); ctx.translate(-sx, -sy);
   ctx.save();
   ctx.translate(sx, sy);
 
@@ -422,6 +428,7 @@ function drawTargetReticle(sx, sy, target) {
     ctx.restore();
     ctx.textAlign = "left";
   }
+  ctx.restore();
 }
 
 function drawVelocityVector(player, camX, camY) {

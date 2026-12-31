@@ -22,6 +22,7 @@ const { stepMarket, inspect } = require("./market.ts");
 const { stepJobs } = require("./refinery.ts");
 const { loseModules } = require("./modules.ts");
 const { stepAltitude } = require("./altitude.ts");
+const { flightAssist } = require("./assist.ts");
 const groups = require("./groups.ts");
 const { stepPirates } = require("./pirates.ts");
 const { stationAction } = require("./station.ts");
@@ -64,7 +65,7 @@ function enterZone(p: Player, zoneId: string, x: number, y: number): void {
     catalog: {
       ores: O.ORES, upgrades: O.UPGRADES, shipPrices: O.SHIP_PRICES,
       dockRange: O.DOCK_RANGE, gateRange: O.GATE_RANGE, jumpTicks: O.JUMP_TICKS,
-      safeRadius: O.SAFE_RADIUS,
+      safeRadius: O.SAFE_RADIUS, bulletSpeed: CFG.BULLET_SPEED, turretSpeed: CFG.TURRET_BULLET_SPEED,
       factions: FACTIONS, ranks: RANKS, talents: TALENTS, maxLevel: MAX_LEVEL,
       xpToNext: Array.from({ length: MAX_LEVEL + 1 }, (_, l) => xpToNext(l)),
     },
@@ -217,6 +218,7 @@ function stepOnline(room: Room): void {
     }
     if (p.docked) continue;
     capSpeed(p);
+    flightAssist(p, room);
     p.sheltered = inSafeRadius(p, room);
     selfRepair(p);
     stepTool(p, room);

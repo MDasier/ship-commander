@@ -887,11 +887,33 @@ function setMiningSound(level) {
   if (level > 0) miningOsc.frequency.setTargetAtTime(60 + level * 130, audioCtx.currentTime, 0.08);
 }
 
+// Motor propio: ruido grave más un zumbido. level 0 = apagado.
+let engine = null;
+function setEngineSound(level) {
+  if (!audioCtx || (!engine && level <= 0)) return;
+  if (!engine) {
+    const noise = audioCtx.createBufferSource(), osc = audioCtx.createOscillator();
+    noise.buffer = noiseBuffer(); noise.loop = true;
+    osc.type = "triangle";
+    const filter = audioCtx.createBiquadFilter(), hum = audioCtx.createGain(), gain = audioCtx.createGain();
+    filter.type = "lowpass"; hum.gain.value = 0.35; gain.gain.value = 0;
+    noise.connect(filter).connect(gain);
+    osc.connect(hum).connect(gain);
+    gain.connect(sfxGain);
+    noise.start(); osc.start();
+    engine = { filter, osc, gain };
+  }
+  const now = audioCtx.currentTime;
+  engine.gain.gain.setTargetAtTime(level * 0.09, now, 0.12);
+  engine.filter.frequency.setTargetAtTime(90 + level * 420, now, 0.15);
+  engine.osc.frequency.setTargetAtTime(38 + level * 34, now, 0.15);
+}
+
 // ── Superficie pública del módulo (consumida por game.js como ES module) ──
 export {
   initAudio, startMusic, stopMusic, setMusicTrack, setMusicVolume, setEffectsVolume,
   setMuted, isMuted, setMissileWarning, resetAudio,
   playShootSound, playBeamReadySound, playAbilityReadySound, playEmpSound,
   playBeamFireSound, playExplosionSound, playMissileSound, playVictorySound,
-  setMiningSound, playSelfDestructBeep, playAlertSound, playVoiceAlert, playPingSound,
+  setMiningSound, setEngineSound, playSelfDestructBeep, playAlertSound, playVoiceAlert, playPingSound,
 };

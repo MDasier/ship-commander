@@ -6,10 +6,10 @@
 // paneles de muerte/game over) se inyectan vía initRender().
 
 import { S } from "../state";
-import { canvas, ctx, getMe, worldToScreen } from "./canvas";
+import { canvas, ctx, getMe, worldLayer } from "./canvas";
 import { keys } from "../input";
 import { i18nt } from "../../i18n.js";
-import { setMissileWarning } from "../../sounds.js";
+import { setEngineSound, setMissileWarning } from "../../sounds.js";
 import { spawnThrustParticle, spawnSmokeParticle, updateParticles, drawStars, drawParticles } from "../../particles.js";
 import { CFG_RESPAWN_DELAY } from "../constants";
 import { lerp, lerpAngle, extrapolateArr } from "../math";
@@ -18,6 +18,8 @@ import { drawShip, drawVelocityVector, drawBullets, drawBeams, drawEmpPulses, dr
 import { drawWaveHud, drawMineTimers, updateUI, drawRadar, drawWarningOverlay, updateTimer, updateHUD } from "./hud";
 import { isSheltered, losBlocked } from "./sensors";
 import { drawSignals, drawZoneFog, drawZoneStructures, drawMining, drawOnlineHud, drawRoleMarks, updateMining } from "./online";
+import { drawFlightAids } from "./aids";
+import { speedOf, updateCamera } from "./flight";
 import { drawCockpitHint, drawCockpitView, updateCockpit } from "./cockpit";
 
 // Re-export para que game.ts mantenga sus imports actuales.
@@ -118,6 +120,10 @@ function drawTopDown(camX, camY) {
   drawZoneFog(camX, camY);
   drawWorldBounds(camX, camY);
   drawGrid(camX, camY);
+  worldLayer(() => drawWorld(camX, camY));
+}
+
+function drawWorld(camX, camY) {
   drawAsteroids(camX, camY, false); // z=0 y z=-1 (debajo de las naves)
 
   drawZoneStructures(camX, camY);   // estación y puertas (modo Online)
@@ -139,6 +145,14 @@ function drawTopDown(camX, camY) {
   drawAsteroids(camX, camY, true);  // z=1 (por encima de las naves)
 
   drawpingEffect(camX, camY);
+}
+
+// Motor propio en el Online: sube con el empuje y con la velocidad.
+function updateEngineSound(me, bindings) {
+  const flying = S.online && me && !me.dead && !me.docked && !me.empDisabled;
+  const ship = flying && ((me.pilotingFor && S.players[me.pilotingFor]) || me);
+  const push = flying && !me.pilotingFor && me.fuel > 0 && ["thrust", "reverse", "ascend", "descend"].some(a => keys[bindings[a]]);
+  setEngineSound(ship ? 0.12 + Math.min(1, speedOf(ship) / 16) * 0.38 + (push ? 0.5 : 0) : 0);
 }
 
 function loop() {
@@ -173,8 +187,9 @@ function loop() {
     camX = spec ? spec.x : me.x;
     camY = spec ? spec.y : me.y;
   } else if (me) {
-    camX = me.x;
-    camY = me.y;
+    const { ox, oy } = updateCamera(me);
+    camX = me.x + ox;
+    camY = me.y + oy;
     S.specTargetId = null;
   } else {
     camX = 0; camY = 0;
@@ -194,6 +209,7 @@ function loop() {
   if (me && !me.dead && !me.docked && !me.pilotingFor && bindings.thrust && keys[bindings.thrust]) {
     spawnThrustParticle(me.x, me.y, me.angle);
   }
+  updateEngineSound(me, bindings);
 
   // ── Humo de daño para todas las naves con HP bajo (lado trasero)
   Object.values(S.players).forEach(p => {
@@ -215,6 +231,7 @@ function loop() {
   if (updateCockpit()) drawCockpitView();
   else drawTopDown(camX, camY);
   if (me) drawWarningOverlay(me);
+  drawFlightAids(camX, camY);
 
   if (!S.cockpitOn) drawRadar();        // en cabina va en el salpicadero
   drawMineTimers();

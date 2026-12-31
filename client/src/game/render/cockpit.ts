@@ -8,10 +8,12 @@
 import { S } from "../state";
 import { canvas, ctx, getMe } from "./canvas";
 import { buildShipPath, getShapeDef } from "../shapes";
-import { bindingText } from "../controls";
+import { bindingText, getBindings } from "../controls";
 import { i18nt } from "../../i18n.js";
 import { ORE_COLORS, cargoUsed } from "./online";
 import { detectRange } from "./sensors";
+import { speedOf } from "./flight";
+import { keys } from "../input";
 
 const TAU = Math.PI * 2;
 const UI = "'Nunito Sans', system-ui, sans-serif";
@@ -48,6 +50,8 @@ export function toggleCockpit() {
 
 let kind = null, lastFrame = 0, roll = 0;
 const stick = { x: 0, y: 0 };
+const turn = { x: 0, y: 0 };                       // rad/s: la nave tarda un poco en coger el giro
+let push = 0;                                       // 0..1, empuje de los motores
 
 // Se llama una vez por frame: decide si la vista está activa y actualiza la mirada.
 export function updateCockpit() {
@@ -58,7 +62,7 @@ export function updateCockpit() {
   lastFrame = now;
 
   if (next !== kind) {
-    if (next) { S.heading = startHeading(me, next); S.pitch = 0; roll = 0; }
+    if (next) { S.heading = startHeading(me, next); S.pitch = 0; roll = turn.x = turn.y = push = 0; }
     kind = next;
     S.cockpitOn = !!next;
     canvas.style.cursor = next ? "none" : "";
@@ -72,14 +76,21 @@ export function updateCockpit() {
     return Math.sign(off) * Math.pow(Math.max(0, Math.abs(off) - DEAD_ZONE) / (1 - DEAD_ZONE), 1.45);
   };
   stick.x = axis(S.mouseX, canvas.width); stick.y = axis(S.mouseY, canvas.height);
-  S.heading = wrap(S.heading + stick.x * TURN[kind] * dt);
-  S.pitch = clamp(S.pitch - stick.y * TURN[kind] * 0.75 * dt, -MAX_PITCH, MAX_PITCH);
+  const ease = Math.min(1, dt * (kind === "pilot" ? 9 : 16));
+  turn.x += (stick.x * TURN[kind] - turn.x) * ease;
+  turn.y += (stick.y * TURN[kind] * 0.75 - turn.y) * ease;
+  S.heading = wrap(S.heading + turn.x * dt);
+  S.pitch = clamp(S.pitch - turn.y * dt, -MAX_PITCH, MAX_PITCH);
   if (kind === "pilot") {
     // Las naves lentas no giran tan deprisa como la mirada: no se les deja adelantarse mucho
     const lead = wrap(S.heading - me.angle);
     if (Math.abs(lead) > 0.35) S.heading = wrap(me.angle + Math.sign(lead) * 0.35);
   }
-  roll += (-stick.x * (kind === "pilot" ? 0.3 : 0.06) - roll) * Math.min(1, dt * 4);
+  // Se inclina en los giros, y también al desplazarse de lado
+  const b = getBindings(), on = a => (b[a] && keys[b[a]] ? 1 : 0), pilot = kind === "pilot";
+  const bank = pilot ? -stick.x * 0.52 + (on("strafeLeft") - on("strafeRight")) * 0.16 : -stick.x * 0.06;
+  roll += (bank - roll) * Math.min(1, dt * 4.5);
+  push += ((pilot && me.fuel > 0 && !me.empDisabled ? on("thrust") - on("reverse") * 0.5 : 0) - push) * Math.min(1, dt * 5);
   return true;
 }
 
@@ -108,7 +119,7 @@ export function drawCockpitView() {
   const me = getMe();
   const ship = (me.pilotingFor && S.players[me.pilotingFor]) || me;
   if (screenTick++ % 5 === 0 && screenTick > 1) drawScreens(me, ship);
-  view.render({ me, ship, kind, eye: eyePoint(me, ship), heading: S.heading, pitch: S.pitch, roll, stick });
+  view.render({ me, ship, kind, eye: eyePoint(me, ship), heading: S.heading, pitch: S.pitch, roll, stick, turn, push });
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
@@ -118,6 +129,7 @@ export function drawCockpitView() {
   ctx.fillStyle = vig; ctx.fillRect(0, 0, canvas.width, canvas.height);
   drawTargets(me, ship);
   drawReticle(me);
+  if (kind === "pilot") drawFlow(me);
   ctx.restore();
   ctx.textAlign = "left";
 }
@@ -127,6 +139,9 @@ export function cockpitPoint(x, y, z = 0) {
   const p = view.project(x, y, z);
   return p.front && p.x > 0 && p.x < canvas.width && p.y > 0 && p.y < canvas.height ? p : null;
 }
+
+// Píxeles por unidad del mundo a esa profundidad.
+export const cockpitScale = depth => view.scaleAt(depth);
 
 function label(str, x, y, color, size = 14, align = "center", weight = 700, c = ctx) {
   c.textAlign = align; c.font = `${weight} ${size}px ${UI}`; c.fillStyle = color;
@@ -202,6 +217,20 @@ function drawReticle(me) {
   const tool = S.online && !me.pilotingFor && S.shipMeta?.[me.shipType]?.tool;
   if (tool === "mine" || tool === "salvage") drawMiningArcs(me, cx, cy, now);
   else if (S.weaponHeat > 0) arc(cx, cy, 46, Math.PI * 0.75, Math.PI * (0.75 + 0.5 * (S.weaponHeat / 100)), 4, S.weaponOverheated ? "#ff4455" : "#ffb347");
+}
+
+// Hacia dónde se mueve de verdad la nave (no siempre es hacia donde mira) y a qué velocidad.
+function drawFlow(me) {
+  const v = speedOf(me), cx = canvas.width / 2, cy = canvas.height / 2, lx = cx - 372, y = cy + 140;
+  label(`${Math.round(v * 10)}`, lx - 6, y, "#fff", 26, "right", 800); label("m/s", lx, y, "#aab6c6", 14, "left", 600);
+  ctx.fillStyle = "rgba(255,255,255,0.16)"; ctx.fillRect(lx - 52, y + 9, 92, 4);
+  ctx.fillStyle = "#7cc8ff"; ctx.fillRect(lx - 52, y + 9, 92 * clamp(v / 16, 0, 1), 4);
+  if (v < 2) return;
+  const p = cockpitPoint(me.x + (me.vx / v) * 3000, me.y + (me.vy / v) * 3000, (me.z ?? 0) + ((me.vz || 0) / v) * 3000);
+  if (!p) return;
+  ctx.strokeStyle = "rgba(124,200,255,0.95)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 8, 0, TAU);
+  for (const [x, y2] of [[-1, 0], [1, 0], [0, -1]]) { ctx.moveTo(p.x + x * 8, p.y + y2 * 8); ctx.lineTo(p.x + x * 16, p.y + y2 * 16); }
+  ctx.stroke();
 }
 
 // Minado: a la izquierda la potencia (la rueda), a la derecha el calor con su franja

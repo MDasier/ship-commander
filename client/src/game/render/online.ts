@@ -2,7 +2,8 @@
 // ── Render del modo Online: estación, puertas, láser de minado y su HUD ──
 // Solo dibuja: posiciones, calor y carga llegan del servidor (server/online/).
 import { S } from "../state";
-import { canvas, ctx, getMe, worldToScreen } from "./canvas";
+import { canvas, ctx, getMe, outOfView as offscreen, worldToScreen } from "./canvas";
+import { shipOnScreen } from "./flight";
 import { bindingText } from "../controls";
 import { buildShipPath } from "../shapes";
 import { i18nt } from "../../i18n.js";
@@ -20,9 +21,6 @@ export const ORE_COLORS = {
 const SALVAGE = ["scrap", "parts"];
 const FONT = "'Courier New', monospace";
 const TAU = Math.PI * 2;
-
-const offscreen = (pos, r) =>
-  pos.x < -r || pos.y < -r || pos.x > canvas.width + r || pos.y > canvas.height + r;
 
 // ── Estación y puertas (debajo de las naves) ─────────────────
 export function drawZoneStructures(camX, camY) {
@@ -322,7 +320,7 @@ function text(str, x, y, color, font = `14px ${FONT}`, align = "center") {
 }
 
 // Flecha en el borde de la pantalla hacia un punto lejano, con su distancia.
-function drawWaypoint(target, label, color, me, camX, camY) {
+export function drawWaypoint(target, label, color, me, camX, camY) {
   if (S.cockpitOn) { drawCockpitWaypoint(target, label, color); return; }
   const pos = worldToScreen(target.x, target.y, camX, camY);
   // Margen lateral amplio: a los lados están la telemetría y la leyenda de controles
@@ -348,7 +346,7 @@ function drawHeatGauge(me) {
   const heat = Math.min(1, me.mineHeat ?? 0);
   if (heat <= 0.01 && !me.mineBeam && !me.mineLock) return;
   const [lo, hi] = me.mineSweet ?? [0.5, 0.82];
-  const h = 130, w = 12, x = canvas.width / 2 + 74, top = canvas.height / 2 - h / 2;
+  const at = shipOnScreen(), h = 130, w = 12, x = at.x + 74, top = at.y - h / 2;
   const inSweet = heat >= lo && heat <= hi;
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x - 3, top - 3, w + 6, h + 6);

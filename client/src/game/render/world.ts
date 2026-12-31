@@ -1,7 +1,7 @@
 // @ts-nocheck
 // ── Render del mundo: límites, grid, ping y asteroides ────────────────
 import { S } from "../state";
-import { canvas, ctx, getMe, worldToScreen } from "./canvas";
+import { canvas, ctx, getMe, outOfView, worldToScreen } from "./canvas";
 import { seededRand } from "../math";
 import { drawOreVeins } from "./online";
 
@@ -356,8 +356,7 @@ const ASTEROID_PALETTES = [
 
 function drawOneAsteroid(a, camX, camY) {
   const pos = worldToScreen(a.x, a.y, camX, camY);
-  const out = a.r + 30;
-  if (pos.x < -out || pos.y < -out || pos.x > canvas.width + out || pos.y > canvas.height + out) return;
+  if (outOfView(pos, a.r + 30)) return;
   const { pts, colorIdx } = getAsteroidProps(a);
   const pal = ASTEROID_PALETTES[colorIdx];
   const isAbove = a.z === 1;

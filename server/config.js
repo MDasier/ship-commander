@@ -328,6 +328,10 @@ const DEFAULTS = {
     SNAPSHOT_TICKS: 2,           // un envío de estado cada N ticks (2 = 30/s)
     VIEW_RANGE: 2600,            // px alrededor del piloto que se le envían
     MAX_SPEED: 16,               // px/tick; una nave puede fijar el suyo con onlineSpeed
+    // Asistente de vuelo (con la inercia amortiguada). GRIP: parte del derrape que se corrige
+    // por tick. KEEP: cuánto de eso pasa a ser avance. BRAKE: frenada ante una roca (px/tick²).
+    // MARGIN: a qué distancia de rozarla empieza a actuar.
+    ASSIST: { GRIP: 0.055, KEEP: 0.6, BRAKE: 0.35, MARGIN: 8 },
     START_CREDITS: 500,
     SAFE_RADIUS: 900,            // alrededor de las estaciones no hay daño
     BOARD_REFRESH_MS: 300000,    // el tablón de misiones se renueva cada 5 min
