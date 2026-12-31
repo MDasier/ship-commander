@@ -65,7 +65,16 @@ function startGameServer(port: number): any {
     });
   });
 
-  const wss = new WebSocket.Server({ server: gameHttpServer, path: "/ws" });
+  // Compresión con memoria entre mensajes: dos estados seguidos son casi iguales, así que el
+  // tráfico baja varias veces. El plan gratuito de Render solo incluye 5 GB al mes.
+  const wss = new WebSocket.Server({
+    server: gameHttpServer, path: "/ws",
+    perMessageDeflate: {
+      threshold: 200, concurrencyLimit: 4,
+      zlibDeflateOptions: { level: 3, memLevel: 7 },
+      serverMaxWindowBits: 14, clientNoContextTakeover: true,
+    },
+  });
 
   gameHttpServer.listen(port, () =>
     console.log(`Game:         http://localhost:${port}`)
