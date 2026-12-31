@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Entry / orquestador del cliente. Tras la modularización (state, net, input,
 // controls, actions, render/*), aquí queda el cableado, el manejador de mensajes
-// (ws.onmessage), el puente de getters/acciones para React y algunos helpers de
+// (onServerMessage), el puente de getters/acciones para React y algunos helpers de
 // menú/sala/nave. Mantiene @ts-nocheck: el cuerpo restante usa shapes laxos del
 // dominio (Object.values sobre `S.players` → unknown, params implícitos) y
 // tiparlo aportaría poco; la red de seguridad son los MÓDULOS tipados que SÍ
@@ -30,7 +30,7 @@ import {
   setAudioEffects, setAudioMusic, setAudioTrack, setAudioMuted,
 } from "./game/audio";
 import { S } from "./game/state";
-import { ws, isEverConnected } from "./game/net";
+import { ws, isEverConnected, onServerMessage } from "./game/net";
 import { canvas, getMe } from "./game/render/canvas";
 import {
   initRender, startRenderLoop, clearAsteroidCache,
@@ -54,7 +54,7 @@ import {
 // canvas/ctx/worldToScreen/getMe viven en game/render/canvas.ts (tamaño + resize).
 
 // El socket del juego + reconexión automática viven en game/net.ts. game.ts solo
-// le cuelga el manejador de mensajes (ws.onmessage), acoplado a sus funciones.
+// le cuelga el manejador de mensajes (onServerMessage), acoplado a sus funciones.
 
 // Estado de juego centralizado en game/state.ts (objeto mutable `S`).
 // La interpolación cliente y el render loop viven en game/render/.
@@ -340,9 +340,9 @@ function beginGame() {
   startMusic();
 }
 
-ws.onmessage = e => {
+onServerMessage(text => {
 
-  const data = JSON.parse(e.data);
+  const data = JSON.parse(text);
 
   if (data.type === "init") {
     S.myId = data.id;
@@ -552,7 +552,7 @@ ws.onmessage = e => {
     }
   }
 
-};
+});
 
 // La lista de salas está migrada a React (CoopRooms.tsx). Guardamos el último
 // listado del servidor y avisamos a React; el render lo hace el componente.

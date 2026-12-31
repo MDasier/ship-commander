@@ -15,6 +15,7 @@ const { send, broadcastRoomList } = require("./broadcast.ts");
 const { createPlayer } = require("../entities/player.ts");
 const { removeFromRoom, roomList } = require("../rooms/rooms.ts");
 const { handleMessage } = require("./handlers.ts");
+const { compressSocket } = require("./compress.ts");
 const { handleConfigRequest, adminAuthorized } = require("../admin/adminServer.ts");
 const { handleAuthRequest, accountOf, loginProviders } = require("../auth/routes.ts");
 const { sameOrigin } = require("../auth/session.ts");
@@ -65,22 +66,14 @@ function startGameServer(port: number): any {
     });
   });
 
-  // Compresión con memoria entre mensajes: dos estados seguidos son casi iguales, así que el
-  // tráfico baja varias veces. El plan gratuito de Render solo incluye 5 GB al mes.
-  const wss = new WebSocket.Server({
-    server: gameHttpServer, path: "/ws",
-    perMessageDeflate: {
-      threshold: 200, concurrencyLimit: 4,
-      zlibDeflateOptions: { level: 3, memLevel: 7 },
-      serverMaxWindowBits: 14, clientNoContextTakeover: true,
-    },
-  });
+  const wss = new WebSocket.Server({ server: gameHttpServer, path: "/ws" });
 
   gameHttpServer.listen(port, () =>
     console.log(`Game:         http://localhost:${port}`)
   );
 
   wss.on("connection", (ws: any, req: any) => {
+    if (req.url.includes("z=1")) compressSocket(ws);    // el navegador sabe descomprimir
     const id     = crypto.randomUUID();
     const player = createPlayer(id);
     ws.player    = player;

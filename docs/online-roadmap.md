@@ -94,7 +94,7 @@ fase, junto a la mecánica que las usa.
 - **Tráfico de Render:** 5 GB de salida al mes, y los mensajes del juego cuentan. Sin tarjeta
   asociada, al agotarse se para el servicio hasta el mes siguiente; con tarjeta, cobra
   0,15 $ por GB. Medido con los mensajes comprimidos: unos 15-20 MB por hora y jugador en el
-  Online (antes 275) y unos 85 en co-op y práctica.
+  Online (antes 275) y unos 60-85 en co-op y práctica.
 - **Render Postgres:** caduca a los 30 días. Descartado.
 - **Supabase:** 500 MB. Se pausa tras una semana sin uso. Descartado: sin contraseñas ni
   correos, su sistema de cuentas no hace falta.

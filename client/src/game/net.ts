@@ -3,7 +3,7 @@
 // reconexión. El path es "/ws" (no la raíz) para no colisionar con el
 // WebSocket de HMR del dev server de Vite; el servidor escucha en ese path.
 //
-// El manejador de mensajes entrantes (ws.onmessage) NO vive aquí: está
+// El manejador de mensajes entrantes (onServerMessage) NO vive aquí: está
 // fuertemente acoplado a funciones de game.ts (menús, salas, naves), así que
 // game.ts lo cablea sobre el `ws` que exporta este módulo. Aquí solo va la
 // plomería de conexión, que es autónoma.
@@ -12,10 +12,35 @@ import { S } from "./state";
 
 const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
 const wsHost = location.hostname ? location.host : "localhost:8080";
-const wsURL = wsProto + "//" + wsHost + "/ws";
+// Con z=1 el servidor envía todo comprimido (server/net/compress.ts)
+const canInflate = typeof DecompressionStream === "function";
+const wsURL = wsProto + "//" + wsHost + "/ws" + (canInflate ? "?z=1" : "");
 
-// Instancia del socket del juego. game.ts le asigna `onmessage`.
+// Instancia del socket del juego. game.ts recibe los mensajes con onServerMessage.
 export const ws = new WebSocket(wsURL);
+ws.binaryType = "arraybuffer";
+
+// Llama a `handler` con cada mensaje ya en texto, y en orden.
+export function onServerMessage(handler: (text: string) => void) {
+  if (!canInflate) { ws.onmessage = e => handler(e.data); return; }
+  const inflate = new DecompressionStream("deflate-raw");
+  const input = inflate.writable.getWriter(), output = inflate.readable.getReader(), utf8 = new TextDecoder();
+  // Si el flujo se estropea no hay forma de seguirlo: se cierra y se reconecta
+  const broken = () => ws.close();
+  ws.onmessage = e => { input.write(new Uint8Array(e.data)).catch(broken); };
+  (async () => {
+    let rest = "";
+    for (;;) {
+      const { value, done } = await output.read();
+      if (done) return;
+      const lines = (rest + utf8.decode(value, { stream: true })).split("\n");
+      rest = lines.pop()!;
+      for (const line of lines) {
+        try { handler(line); } catch (err) { reportError(err); }     // un mensaje que falla no corta los demás
+      }
+    }
+  })().catch(broken);
+}
 
 // ── Arranque en frío del servidor (anti-standby) ──
 // Mientras no se haya conectado nunca, mostramos la pantalla de "despertando";
